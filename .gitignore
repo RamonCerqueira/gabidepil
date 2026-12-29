@@ -1,0 +1,12 @@
+node_modules
+.next
+out
+.env
+.env*.local
+uploads
+public/uploads/*
+!public/uploads/.gitkeep
+*.log
+.DS_Store
+android
+ios

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#FAF6F3"/>
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#C69C6D" stroke-width="10"/>
+  <path d="M256 118c26 42 40 78 40 108 0 24-18 44-40 44s-40-20-40-44c0-30 14-66 40-108z" fill="none" stroke="#C69C6D" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M188 168c28 18 52 54 58 88-26 6-54-6-68-30-12-20-8-42 10-58z" fill="none" stroke="#B8737A" stroke-width="9" stroke-linejoin="round"/>
+  <path d="M324 168c-28 18-52 54-58 88 26 6 54-6 68-30 12-20 8-42-10-58z" fill="none" stroke="#B8737A" stroke-width="9" stroke-linejoin="round"/>
+  <text x="256" y="346" text-anchor="middle" font-family="Georgia, serif" font-size="78" fill="#3D2B2E" letter-spacing="4">gd</text>
+  <text x="256" y="392" text-anchor="middle" font-family="Arial, sans-serif" font-size="24" fill="#B8737A" letter-spacing="6">GABI DEPIL</text>
+</svg>

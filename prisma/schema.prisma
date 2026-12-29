@@ -1,0 +1,278 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  STAFF
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum PaymentMethod {
+  PIX_MANUAL
+  CASH
+  CREDIT_CARD
+  DEBIT_CARD
+  OTHER
+}
+
+enum PaymentStatus {
+  PENDING
+  DEPOSIT_PAID
+  PAID
+}
+
+enum WhatsAppMessageStatus {
+  SENT
+  FAILED
+  SKIPPED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         UserRole @default(ADMIN)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("users")
+}
+
+model StudioSettings {
+  id                   String   @id @default("default")
+  studioName           String   @default("Gabi Depil")
+  tagline              String   @default("Especialista em Depilação")
+  heroTitle            String   @default("Cuidado, leveza e autoestima em cada atendimento")
+  heroSubtitle         String   @default("Especialista no Método Espanhol, Clareamento Corporal e Íntimo, e Tratamento para Foliculite. Mais de 6 mil atendimentos realizados em Salvador.")
+  instagramHandle      String   @default("gabi_depiil")
+  instagramUrl         String   @default("https://www.instagram.com/gabi_depiil/")
+  whatsappPhone        String   @default("5571987687031")
+  whatsappDisplay      String   @default("(71) 98768-7031")
+  courseWhatsappPhone  String   @default("5571987721506")
+  courseWhatsappDisplay String  @default("(71) 98772-1506")
+  addressLine          String   @default("R. Santos Titara, 12 - Massaranduba")
+  cityState            String   @default("Salvador - BA")
+  zipCode              String   @default("40435-480")
+  googleMapsUrl        String   @default("https://www.google.com/maps/search/?api=1&query=Gabi+Depil+R.+Santos+Titara,+12+-+Massaranduba,+Salvador+-+BA,+40435-480")
+  googleReviewUrl      String   @default("https://www.google.com/search?q=Gabi+Depil+Massaranduba+Salvador")
+  pixKey               String   @default("")
+  pixHolderName        String   @default("Gabriela Barbara Santos Teixeira")
+  pixInstructions      String   @default("Pagamento realizado presencialmente ou via Pix manual. Caso prefira confirmar por Pix, copie a chave abaixo e envie o comprovante no WhatsApp.")
+  noticeEnabled        Boolean  @default(true)
+  noticeText           String   @default("Agenda aberta! Garanta seu horário pelo site com confirmação rápida no WhatsApp.")
+  noticeLinkLabel      String   @default("Agendar agora")
+  noticeLinkUrl        String   @default("#agendamento")
+  slotIntervalMinutes  Int      @default(30)
+  bufferMinutes        Int      @default(10)
+  minAdvanceHours      Int      @default(2)
+  cancellationHours    Int      @default(4)
+  maxBookingDaysAhead  Int      @default(45)
+  autoWhatsappEnabled  Boolean  @default(false)
+  updatedAt            DateTime @updatedAt
+
+  @@map("studio_settings")
+}
+
+model BusinessHour {
+  id         String  @id @default(cuid())
+  dayOfWeek  Int     @unique // 0 = Domingo ... 6 = Sábado
+  isOpen     Boolean @default(true)
+  openTime   String  @default("09:00")
+  closeTime  String  @default("18:00")
+  breakStart String?
+  breakEnd   String?
+
+  @@map("business_hours")
+}
+
+model BlockedSlot {
+  id        String   @id @default(cuid())
+  date      String   // YYYY-MM-DD
+  allDay    Boolean  @default(false)
+  startTime String?  // HH:MM
+  endTime   String?  // HH:MM
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@index([date])
+  @@map("blocked_slots")
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  sortOrder   Int       @default(0)
+  active      Boolean   @default(true)
+  services    Service[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@map("categories")
+}
+
+model Service {
+  id               String               @id @default(cuid())
+  categoryId       String
+  category         Category             @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name             String
+  description      String?
+  priceCents       Int
+  promoPriceCents  Int?
+  durationMinutes  Int                  @default(30)
+  imageUrl         String?
+  featured         Boolean              @default(false)
+  active           Boolean              @default(true)
+  sortOrder        Int                  @default(0)
+  appointmentItems AppointmentService[]
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  @@index([categoryId, active])
+  @@map("services")
+}
+
+model Client {
+  id           String        @id @default(cuid())
+  name         String
+  phone        String        @unique // Normalized digits with country code or DDD
+  email        String?
+  birthDate    String?       // YYYY-MM-DD
+  privateNotes String?
+  appointments Appointment[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  @@map("clients")
+}
+
+model Appointment {
+  id                 String               @id @default(cuid())
+  publicToken        String               @unique @default(cuid())
+  clientId           String
+  client             Client               @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  date               String               // YYYY-MM-DD
+  startTime          String               // HH:MM
+  endTime            String               // HH:MM
+  totalMinutes       Int
+  totalPriceCents    Int
+  status             AppointmentStatus    @default(PENDING)
+  paymentMethod      PaymentMethod        @default(PIX_MANUAL)
+  paymentStatus      PaymentStatus        @default(PENDING)
+  notes              String?
+  adminNotes         String?
+  reminder24hSentAt  DateTime?
+  reminder2hSentAt   DateTime?
+  reviewSentAt       DateTime?
+  services           AppointmentService[]
+  whatsappLogs       WhatsAppLog[]
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  @@index([date, status])
+  @@index([clientId])
+  @@map("appointments")
+}
+
+model AppointmentService {
+  id              String      @id @default(cuid())
+  appointmentId   String
+  appointment     Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  serviceId       String?
+  service         Service?    @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  serviceName     String
+  priceCents      Int
+  durationMinutes Int
+
+  @@map("appointment_services")
+}
+
+model Course {
+  id          String       @id @default(cuid())
+  title       String
+  subtitle    String?
+  description String
+  highlights  String[]     @default([])
+  priceCents  Int?
+  nextDate    String?
+  spotsLabel  String?
+  imageUrl    String?
+  active      Boolean      @default(true)
+  leads       CourseLead[]
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@map("courses")
+}
+
+model CourseLead {
+  id        String   @id @default(cuid())
+  courseId  String?
+  course    Course?  @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  name      String
+  phone     String
+  message   String?
+  contacted Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("course_leads")
+}
+
+model FinancialEntry {
+  id            String        @id @default(cuid())
+  type          String        // "INCOME" | "EXPENSE"
+  description   String
+  amountCents   Int
+  paymentMethod PaymentMethod @default(PIX_MANUAL)
+  date          String        // YYYY-MM-DD
+  appointmentId String?
+  createdAt     DateTime      @default(now())
+
+  @@index([date])
+  @@map("financial_entries")
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  authorName String
+  rating     Int      @default(5)
+  comment    String
+  source     String   @default("Google")
+  dateLabel  String?
+  active     Boolean  @default(true)
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@map("reviews")
+}
+
+model WhatsAppLog {
+  id            String                @id @default(cuid())
+  appointmentId String?
+  appointment   Appointment?          @relation(fields: [appointmentId], references: [id], onDelete: SetNull)
+  phone         String
+  kind          String                // "CONFIRMATION" | "REMINDER_24H" | "REMINDER_2H" | "REVIEW" | "REACTIVATION" | "MANUAL"
+  message       String
+  status        WhatsAppMessageStatus @default(SENT)
+  errorMessage  String?
+  createdAt     DateTime              @default(now())
+
+  @@index([createdAt])
+  @@map("whatsapp_logs")
+}
