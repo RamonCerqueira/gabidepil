@@ -76,29 +76,33 @@ export function CourseLeadForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3">
+    <form onSubmit={handleSubmit} className="space-y-5">
       <div>
-        <label className="block text-xs font-medium text-espresso-soft mb-1">Seu nome</label>
+        <label className="block text-[10px] font-medium uppercase tracking-[0.2em] text-muted mb-1">
+          Seu nome
+        </label>
         <input
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Ex.: Maria Clara"
-          className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose/30 focus:border-rose"
+          className="w-full bg-transparent border-b border-line py-2 text-sm text-espresso placeholder:text-muted/50 focus:outline-none focus:border-espresso transition-colors"
         />
       </div>
       <div>
-        <label className="block text-xs font-medium text-espresso-soft mb-1">WhatsApp</label>
+        <label className="block text-[10px] font-medium uppercase tracking-[0.2em] text-muted mb-1">
+          WhatsApp
+        </label>
         <input
           type="tel"
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
           placeholder="(71) 99999-9999"
-          className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose/30 focus:border-rose"
+          className="w-full bg-transparent border-b border-line py-2 text-sm text-espresso placeholder:text-muted/50 focus:outline-none focus:border-espresso transition-colors"
         />
       </div>
       <div>
-        <label className="block text-xs font-medium text-espresso-soft mb-1">
+        <label className="block text-[10px] font-medium uppercase tracking-[0.2em] text-muted mb-1">
           Dúvida ou preferência (opcional)
         </label>
         <textarea
@@ -106,14 +110,14 @@ export function CourseLeadForm({
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           placeholder="Quero saber a próxima turma e valor..."
-          className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose/30 focus:border-rose resize-none"
+          className="w-full bg-transparent border-b border-line py-2 text-sm text-espresso placeholder:text-muted/50 focus:outline-none focus:border-espresso transition-colors resize-none"
         />
       </div>
       {error && <p className="text-xs text-red-600">{error}</p>}
       <button
         type="submit"
         disabled={loading}
-        className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-espresso text-white px-5 py-3 text-sm font-semibold hover:bg-espresso/90 transition disabled:opacity-60"
+        className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-espresso text-white px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] hover:bg-rose transition-colors disabled:opacity-60"
       >
         {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
         Quero saber sobre a próxima turma
