@@ -1,79 +1,82 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { withAdminRls } from "@/lib/prisma";
 import { formatDateBR } from "@/lib/format";
+import { studioDay } from "@/lib/calendar";
+import { dueReminder } from "@/lib/reminders";
 import { sendEvolutionWhatsApp } from "@/lib/whatsapp";
 
-/**
- * Endpoint interno chamado pelo container `cron` na VPS a cada 5 minutos.
- * Protegido pelo header `Authorization: Bearer <CRON_SECRET>`.
- */
 export async function POST(req: NextRequest) {
-  const authHeader = req.headers.get("authorization") || "";
   const secret = process.env.CRON_SECRET;
-
-  if (!secret || authHeader !== `Bearer ${secret}`) {
+  if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-
-  const settings = await prisma.studioSettings.findUnique({ where: { id: "default" } });
-  if (!settings?.autoWhatsappEnabled) {
-    return NextResponse.json({ ok: true, skipped: "autoWhatsappEnabled=false" });
-  }
-
   const now = new Date();
-  const upcoming = await prisma.appointment.findMany({
-    where: {
-      status: { in: ["PENDING", "CONFIRMED"] },
-      OR: [{ reminder24hSentAt: null }, { reminder2hSentAt: null }],
-    },
-    include: { client: true, services: true },
-    take: 50,
+  const { settings, upcoming } = await withAdminRls(async (tx) => {
+    const settings = await tx.studioSettings.findUnique({
+      where: { id: "default" },
+    });
+    const upcoming = settings?.autoWhatsappEnabled
+      ? await tx.appointment.findMany({
+          where: {
+            date: {
+              gte: studioDay(+now),
+              lte: studioDay(+now + 24.5 * 3600000),
+            },
+            status: { in: ["PENDING", "CONFIRMED"] },
+            OR: [{ reminder24hSentAt: null }, { reminder2hSentAt: null }],
+          },
+          include: {
+            client: { select: { phone: true, name: true } },
+            services: true,
+          },
+          orderBy: [{ date: "asc" }, { startTime: "asc" }],
+        })
+      : [];
+    return { settings, upcoming };
   });
-
-  let sent24h = 0;
-  let sent2h = 0;
-
-  for (const appt of upcoming) {
-    const apptDate = new Date(`${appt.date}T${appt.startTime}:00-03:00`);
-    const hoursUntil = (apptDate.getTime() - now.getTime()) / (1000 * 60 * 60);
-    const serviceNames = appt.services.map((s) => s.serviceName).join(", ");
-
-    // Lembrete de 24h (janela entre 22h e 25h antes)
-    if (!appt.reminder24hSentAt && hoursUntil > 2 && hoursUntil <= 24.5) {
-      const result = await sendEvolutionWhatsApp({
-        phone: appt.client.phone,
-        kind: "REMINDER_24H",
-        appointmentId: appt.id,
-        message: `Olá ${appt.client.name}! ✨ Passando para lembrar do seu atendimento na *Gabi Depil* amanhã, *${formatDateBR(
-          appt.date
-        )} às ${appt.startTime}* (${serviceNames}). Qualquer dúvida, estamos por aqui!`,
-      });
-      if (result.ok) {
-        await prisma.appointment.update({
-          where: { id: appt.id },
-          data: { reminder24hSentAt: new Date() },
-        });
-        sent24h++;
-      }
-    }
-
-    // Lembrete de 2h (janela entre 0.5h e 2.5h antes)
-    if (!appt.reminder2hSentAt && hoursUntil > 0.2 && hoursUntil <= 2.5) {
-      const result = await sendEvolutionWhatsApp({
-        phone: appt.client.phone,
-        kind: "REMINDER_2H",
-        appointmentId: appt.id,
-        message: `Oi ${appt.client.name}! 💕 Seu horário na *Gabi Depil* é hoje às *${appt.startTime}*. Te esperamos em ${settings.addressLine}!`,
-      });
-      if (result.ok) {
-        await prisma.appointment.update({
-          where: { id: appt.id },
-          data: { reminder2hSentAt: new Date() },
-        });
-        sent2h++;
-      }
-    }
+  if (!settings?.autoWhatsappEnabled)
+    return NextResponse.json({
+      ok: true,
+      skipped: "autoWhatsappEnabled=false",
+    });
+  let sent24h = 0,
+    sent2h = 0;
+  for (const visit of upcoming) {
+    const { id, date, startTime } = visit;
+    const field = dueReminder(
+      Date.parse(date + "T" + startTime + ":00-03:00"),
+      +now,
+    );
+    if (!field || visit[field]) continue;
+    const claimed = await withAdminRls((tx) =>
+      tx.appointment.updateMany({
+        where: {
+          id,
+          date,
+          startTime,
+          status: { in: ["PENDING", "CONFIRMED"] },
+          [field]: null,
+        },
+        data: { [field]: now },
+      }),
+    );
+    if (!claimed.count) continue;
+    const early = field === "reminder24hSentAt";
+    const result = await sendEvolutionWhatsApp({
+      phone: visit.client.phone,
+      appointmentId: id,
+      kind: early ? "REMINDER_24H" : "REMINDER_2H",
+      message: `Olá ${visit.client.name}! Seu atendimento na ${settings.studioName} será em ${formatDateBR(date)} às ${startTime} (${visit.services.map((s) => s.serviceName).join(", ")}). ${settings.addressLine}.`,
+    }).catch(() => ({ ok: false }));
+    if (!result.ok) {
+      await withAdminRls((tx) =>
+        tx.appointment.updateMany({
+          where: { id, date, startTime, [field]: now },
+          data: { [field]: null },
+        }),
+      );
+    } else if (early) sent24h++;
+    else sent2h++;
   }
-
   return NextResponse.json({ ok: true, sent24h, sent2h });
 }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { schedule } from "@/lib/availability";
+import { schedule, freeDays } from "@/lib/availability";
+import { withAdminRls } from "@/lib/prisma";
 import { validDay, studioDay } from "@/lib/calendar";
 
 export async function GET(req: NextRequest) {
@@ -22,14 +23,14 @@ export async function GET(req: NextRequest) {
     );
   }
   try {
-    const days = await schedule(date, duration, count);
+    // Private occupancy data is used only to compute public times.
+    const days = await withAdminRls((tx) =>
+      schedule(date, duration, count, tx),
+    );
     return NextResponse.json(
       params.has("days")
         ? {
-            days: days.map(({ date, slots }) => ({
-              date,
-              times: slots.filter((s) => s.available).map((s) => s.startTime),
-            })),
+            days: freeDays(days),
           }
         : days[0],
       { headers: { "Cache-Control": "no-store" } },

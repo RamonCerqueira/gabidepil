@@ -43,7 +43,10 @@ export async function PATCH(
       return tx.appointment.update({
         where: { id },
         data,
-        include: { client: { select: { name: true, phone: true } }, services: true },
+        include: {
+          client: { select: { name: true, phone: true } },
+          services: true,
+        },
       });
     }
     await lockSchedule(tx);
@@ -72,7 +75,13 @@ export async function PATCH(
     }
     return tx.appointment.update({
       where: { id },
-      data: { ...data, endTime },
+      data: {
+        ...data,
+        endTime,
+        ...(moving || restoring
+          ? { reminder24hSentAt: null, reminder2hSentAt: null }
+          : {}),
+      },
       include: {
         client: { select: { name: true, phone: true } },
         services: true,

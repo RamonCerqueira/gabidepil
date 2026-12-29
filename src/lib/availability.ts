@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
-import { addDays, daySchedule } from "./calendar";
+import { addDays, daySchedule, studioDay } from "./calendar";
 
 export async function lockSchedule(tx: Prisma.TransactionClient) {
   // One studio, one bookable resource. Hold only through the availability check and write.
@@ -29,6 +29,7 @@ export async function schedule(
     }),
   ]);
   const now = Date.now();
+  const lastDate = addDays(studioDay(now), rules?.maxBookingDaysAhead ?? 45);
   return Array.from({ length: count }, (_, i) => {
     const day = addDays(date, i);
     const business = hours.find(
@@ -46,5 +47,12 @@ export async function schedule(
         now,
       ),
     };
-  });
+  }).filter((day) => count === 1 || day.date <= lastDate);
+}
+
+export function freeDays(days: Awaited<ReturnType<typeof schedule>>) {
+  return days.map(({ date, slots }) => ({
+    date,
+    times: slots.filter((s) => s.available).map((s) => s.startTime),
+  }));
 }

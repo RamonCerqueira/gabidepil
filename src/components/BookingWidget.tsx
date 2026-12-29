@@ -105,6 +105,21 @@ export function BookingWidget({
 }) {
   const groups = categories.filter((c) => c.services.length);
   const [cat, setCat] = useState(groups[0]?.id);
+  const [query, setQuery] = useState("");
+  const normalize = (text: string) =>
+    text
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim();
+  const search = normalize(query);
+  const options = search
+    ? groups.flatMap((group) =>
+        group.services.filter((service) =>
+          normalize(group.name + " " + service.name).includes(search),
+        ),
+      )
+    : (groups.find((c) => c.id === cat)?.services ?? groups[0]?.services ?? []);
   const [ids, setIds] = useState<string[]>([]);
   const [step, setStep] = useState(0);
   const [days, setDays] = useState<Day[]>([]);
@@ -155,7 +170,7 @@ export function BookingWidget({
     focus();
   }
   useEffect(() => {
-    if (step !== 1) return;
+    if (step !== 1 || !online || !duration) return;
     const controller = new AbortController();
     setLoading(true);
     setDays([]);
@@ -192,7 +207,7 @@ export function BookingWidget({
     return () => controller.abort();
     // Date selection happens locally within the loaded range.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, duration, attempt]);
+  }, [step, duration, attempt, online]);
   function toggle(id: string) {
     setIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
@@ -202,6 +217,7 @@ export function BookingWidget({
     setError("");
   }
   function navigate(delta: number) {
+    setTime("");
     setOffset(
       monthly
         ? days.findIndex((d) =>
@@ -222,6 +238,11 @@ export function BookingWidget({
       setError("Informe o nome e o WhatsApp com DDD.");
       return;
     }
+    if (
+      step === 1 &&
+      (loading || !current?.times.includes(time) || !visible.includes(current))
+    )
+      return;
     if (step < 3) {
       go(step + 1);
       return;
@@ -321,6 +342,7 @@ export function BookingWidget({
             onClick={() => {
               if (onDone) return onDone();
               setReceipt(null);
+              setQuery("");
               setIds([]);
               setDate("");
               setTime("");
@@ -371,13 +393,26 @@ export function BookingWidget({
             {step === 0 && (
               <>
                 <p>Escolha um ou mais serviços para a mesma visita.</p>
+                {groups.reduce((sum, g) => sum + g.services.length, 0) > 5 && (
+                  <input
+                    className="studio-field"
+                    type="search"
+                    aria-label="Pesquisar serviço ou categoria"
+                    placeholder="Buscar procedimento ou categoria"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                )}
                 <div className="gd-tabs">
                   {groups.map((c) => (
                     <button
                       type="button"
                       key={c.id}
-                      aria-pressed={cat === c.id}
-                      onClick={() => setCat(c.id)}
+                      aria-pressed={!search && cat === c.id}
+                      onClick={() => {
+                        setQuery("");
+                        setCat(c.id);
+                      }}
                     >
                       {c.name}
                     </button>
@@ -399,45 +434,55 @@ export function BookingWidget({
                   </div>
                 )}
                 <div className="gd-list">
-                  {groups
-                    .find((c) => c.id === cat)
-                    ?.services.map((s) => {
-                      const active = ids.includes(s.id);
-                      return (
-                        <button
-                          type="button"
-                          key={s.id}
-                          aria-pressed={active}
-                          onClick={() => toggle(s.id)}
-                        >
-                          <span className="gd-copy">
-                            {s.imageUrl?.startsWith("/api/uploads/") && (
-                              <img
-                                className="h-16 w-20 object-cover rounded-xl"
-                                src={s.imageUrl}
-                                alt=""
-                              />
-                            )}
-                            <strong>{s.name}</strong>
-                            {s.description && <span>{s.description}</span>}
-                            <span className="gd-meta">
-                              <Clock3 size={15} />
-                              {formatDuration(s.durationMinutes)}{" "}
-                              {s.featured && <em>Destaque</em>}
-                            </span>
+                  {!options.length && (
+                    <p role="status">
+                      Nenhum serviço encontrado.{" "}
+                      <button
+                        type="button"
+                        className="underline"
+                        onClick={() => setQuery("")}
+                      >
+                        Limpar busca
+                      </button>
+                    </p>
+                  )}
+                  {options.map((s) => {
+                    const active = ids.includes(s.id);
+                    return (
+                      <button
+                        type="button"
+                        key={s.id}
+                        aria-pressed={active}
+                        onClick={() => toggle(s.id)}
+                      >
+                        <span className="gd-copy">
+                          {s.imageUrl?.startsWith("/api/uploads/") && (
+                            <img
+                              className="h-16 w-20 object-cover rounded-xl"
+                              src={s.imageUrl}
+                              alt=""
+                            />
+                          )}
+                          <strong>{s.name}</strong>
+                          {s.description && <span>{s.description}</span>}
+                          <span className="gd-meta">
+                            <Clock3 size={15} />
+                            {formatDuration(s.durationMinutes)}{" "}
+                            {s.featured && <em>Destaque</em>}
                           </span>
-                          <span className="gd-price">
-                            {s.promoPriceCents != null && (
-                              <del>{formatCurrency(s.priceCents)}</del>
-                            )}
-                            {formatCurrency(s.promoPriceCents ?? s.priceCents)}
-                          </span>
-                          <span className="gd-check">
-                            {active ? <Check size={18} /> : <Plus size={18} />}
-                          </span>
-                        </button>
-                      );
-                    })}
+                        </span>
+                        <span className="gd-price">
+                          {s.promoPriceCents != null && (
+                            <del>{formatCurrency(s.priceCents)}</del>
+                          )}
+                          {formatCurrency(s.promoPriceCents ?? s.priceCents)}
+                        </span>
+                        <span className="gd-check">
+                          {active ? <Check size={18} /> : <Plus size={18} />}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
                 {!online && (
                   <p>
@@ -461,6 +506,7 @@ export function BookingWidget({
                       type="button"
                       className="gd-next"
                       onClick={() => {
+                        setError("");
                         setDate(first.date);
                         setTime(first.times[0]);
                         setMonthly(false);
@@ -548,7 +594,11 @@ export function BookingWidget({
                       ))}
                     </div>
                     {!visible.some((d) => d.date === date) ? (
-                      <p>Selecione um dia com vagas neste período.</p>
+                      <p>
+                        {visible.some((d) => d.times.length)
+                          ? "Selecione um dia com vagas neste período."
+                          : "Sem vagas neste período. Avance ou escolha a próxima vaga."}
+                      </p>
                     ) : (
                       <>
                         <strong>
@@ -679,6 +729,11 @@ export function BookingWidget({
               </button>
             )}
             <div aria-live="polite">
+              {step > 0 && time && (
+                <span>
+                  {formatDateBR(date)} · {time}
+                </span>
+              )}
               <strong>
                 {ids.length ? formatCurrency(total) : "Sua seleção"}
               </strong>
@@ -700,10 +755,13 @@ export function BookingWidget({
                 className="gd-primary"
                 type="submit"
                 disabled={
-                  !ids.length ||
+                  !selected.length ||
+                  selected.length !== ids.length ||
                   saving ||
                   (step === 1 &&
-                    (loading || !time || !visible.some((d) => d.date === date)))
+                    (loading ||
+                      !current?.times.includes(time) ||
+                      !visible.some((d) => d.date === date)))
                 }
               >
                 {saving ? "Enviando…" : actions[step]} <ArrowRight size={18} />

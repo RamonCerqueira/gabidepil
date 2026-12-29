@@ -1,4 +1,4 @@
-import { prisma } from "./prisma";
+import { withAdminRls } from "./prisma";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 
@@ -51,17 +51,20 @@ export async function getSession(): Promise<SessionPayload | null> {
     if (!token) return null;
     const { payload } = await jwtVerify(token, getSecret());
     if (typeof payload.userId !== "string") return null;
-    const user = await prisma.user.findUnique({
-      where: { id: payload.userId },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        active: true,
-        updatedAt: true,
-      },
-    });
+    const userId = payload.userId;
+    const user = await withAdminRls((tx) =>
+      tx.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          active: true,
+          updatedAt: true,
+        },
+      }),
+    );
     if (!user?.active || user.updatedAt.getTime() !== payload.version)
       return null;
     return {

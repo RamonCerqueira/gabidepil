@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { prisma } from "@/lib/prisma";
+import { prisma, withAdminRls } from "@/lib/prisma";
 import {
   buildWhatsAppLink,
   formatCurrency,
@@ -23,10 +23,12 @@ export default async function AppointmentDetailPage({
   const { token } = await params;
 
   const [appointment, settings] = await Promise.all([
-    prisma.appointment.findUnique({
-      where: { publicToken: token },
-      include: { client: true, services: true },
-    }),
+    withAdminRls((tx) =>
+      tx.appointment.findUnique({
+        where: { publicToken: token },
+        include: { services: true },
+      }),
+    ),
     prisma.studioSettings.findUnique({ where: { id: "default" } }),
   ]);
 
@@ -62,7 +64,7 @@ export default async function AppointmentDetailPage({
                 Meu agendamento
               </p>
               <h1 className="font-display text-3xl text-espresso mt-0.5">
-                {appointment.client.name}
+                {settings?.studioName || "Gabi Depil"}
               </h1>
             </div>
             <span className="rounded-full bg-rose-soft text-rose-dark px-3 py-1 text-xs font-semibold">

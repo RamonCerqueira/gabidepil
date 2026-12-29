@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { withAdminRls } from "@/lib/prisma";
 import { normalizePhone } from "@/lib/format";
 
 const schema = z.object({
@@ -15,21 +15,29 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = schema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Verifique nome e WhatsApp." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Verifique nome e WhatsApp." },
+        { status: 400 },
+      );
     }
 
-    const lead = await prisma.courseLead.create({
-      data: {
-        courseId: parsed.data.courseId || null,
-        name: parsed.data.name.trim(),
-        phone: normalizePhone(parsed.data.phone),
-        message: parsed.data.message,
-      },
-    });
+    const lead = await withAdminRls((tx) =>
+      tx.courseLead.create({
+        data: {
+          courseId: parsed.data.courseId || null,
+          name: parsed.data.name.trim(),
+          phone: normalizePhone(parsed.data.phone),
+          message: parsed.data.message,
+        },
+      }),
+    );
 
     return NextResponse.json({ ok: true, id: lead.id });
   } catch (err) {
     console.error("course lead error:", err);
-    return NextResponse.json({ error: "Erro ao registrar interesse." }, { status: 500 });
+    return NextResponse.json(
+      { error: "Erro ao registrar interesse." },
+      { status: 500 },
+    );
   }
 }

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validDay } from "@/lib/calendar";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { withAdminRls } from "@/lib/prisma";
 import { schedule, lockSchedule } from "@/lib/availability";
 import {
   buildWhatsAppLink,
@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
       notes,
     } = parsed.data;
 
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await withAdminRls(async (tx) => {
       await lockSchedule(tx);
       const services = await tx.service.findMany({
         where: {
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest) {
 
       const client = await tx.client.upsert({
         where: { phone: normalizedPhone },
-        update: { name: clientName.trim() },
+        update: {},
         create: { name: clientName.trim(), phone: normalizedPhone },
       });
 
@@ -141,7 +141,6 @@ export async function POST(req: NextRequest) {
       return {
         settings,
         services,
-        client,
         appointment,
         normalizedPhone,
         totalPriceCents,
@@ -151,7 +150,6 @@ export async function POST(req: NextRequest) {
     const {
       settings,
       services,
-      client,
       appointment,
       normalizedPhone,
       totalPriceCents,
@@ -165,7 +163,7 @@ export async function POST(req: NextRequest) {
     const serviceNames = services.map((s) => s.name).join(", ");
     const msg = [
       `Olá Gabi! Acabei de fazer um pré-agendamento pelo site:`,
-      `• Cliente: ${client.name}`,
+      `• Cliente: ${clientName}`,
       `• Serviços: ${serviceNames}`,
       `• Data: ${formatDateBR(date)} às ${startTime}`,
       `• Valor estimado: ${formatCurrency(totalPriceCents)}`,
@@ -179,7 +177,7 @@ export async function POST(req: NextRequest) {
         phone: normalizedPhone,
         kind: "CONFIRMATION",
         appointmentId: appointment.id,
-        message: `Olá ${client.name}! 💕 Recebemos seu pré-agendamento na *Gabi Depil* para *${formatDateBR(
+        message: `Olá ${clientName}! 💕 Recebemos seu pré-agendamento na *${settings.studioName}* para *${formatDateBR(
           date,
         )} às ${startTime}* (${serviceNames}). Valor estimado: ${formatCurrency(
           totalPriceCents,

@@ -1,10 +1,12 @@
 "use client";
 
+import { Reschedule } from "./admin/Reschedule";
+import { addDays, studioDay } from "@/lib/calendar";
 import { ContentEditor, Records } from "./admin/Editors";
 import { PanelsTopLeft, Star, ShieldCheck } from "lucide-react";
 import { BookingWidget } from "./BookingWidget";
 import { PAYMENT_METHOD_LABELS_PT } from "@/lib/format";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -205,7 +207,11 @@ export function AdminDashboard({
     setTimeout(() => setToast(""), 2800);
   }
 
+  const generation = useRef(0);
+  const [loadFailed, setLoadFailed] = useState(false);
   async function loadAll() {
+    const request = ++generation.current;
+    setLoadFailed(false);
     setLoading(true);
     try {
       const [apptsRes, svcsRes, setRes] = await Promise.all([
@@ -222,6 +228,7 @@ export function AdminDashboard({
       const svcsData = await svcsRes.json();
       const setData = await setRes.json();
 
+      if (request !== generation.current) return;
       setAppointments(apptsData.appointments || []);
       setServices(svcsData.services || []);
       setCategories(svcsData.categories || []);
@@ -236,9 +243,9 @@ export function AdminDashboard({
       }
       setBlockedSlots(setData.blockedSlots || []);
     } catch {
-      showToast("Erro ao carregar painel. Recarregue a página.");
+      if (request === generation.current) setLoadFailed(true);
     } finally {
-      setLoading(false);
+      if (request === generation.current) setLoading(false);
     }
   }
 
@@ -275,8 +282,17 @@ export function AdminDashboard({
         prev.map((a) => (a.id === id ? data.appointment : a)),
       );
       showToast("Agendamento atualizado.");
-      if (payload.date) await loadAll();
-    } else showToast((await res.json().catch(() => ({}))).error || "Falha ao atualizar.");
+      if (payload.date) {
+        if (agendaDate && agendaDate !== payload.date)
+          setAgendaDate(payload.date);
+        else await loadAll();
+      }
+      return true;
+    } else
+      showToast(
+        (await res.json().catch(() => ({}))).error || "Falha ao atualizar.",
+      );
+    return false;
   }
 
   async function handleAddCategory(e: React.FormEvent) {
@@ -608,7 +624,14 @@ export function AdminDashboard({
             })}
         </div>
 
-        {loading ? (
+        {loadFailed ? (
+          <div className="soft-card p-6 text-center" role="alert">
+            Não foi possível carregar os dados.{" "}
+            <button className="studio-action" onClick={() => loadAll()}>
+              Tentar novamente
+            </button>
+          </div>
+        ) : loading ? (
           <div className="py-16 flex items-center justify-center gap-2 text-muted text-sm">
             <Loader2 className="w-5 h-5 animate-spin text-rose" />
             Carregando dados do estúdio...
@@ -621,6 +644,38 @@ export function AdminDashboard({
                   <h2 className="font-display text-2xl text-espresso">
                     Atendimentos
                   </h2>
+                  <div
+                    className="flex flex-wrap gap-2"
+                    aria-label="Atalhos da agenda"
+                  >
+                    {[
+                      ["Próximos", ""],
+                      ["Hoje", studioDay()],
+                      ["Amanhã", addDays(studioDay(), 1)],
+                    ].map(([title, day]) => (
+                      <button
+                        key={title}
+                        type="button"
+                        aria-pressed={agendaDate === day}
+                        className={
+                          "rounded-full px-4 py-2 text-sm font-semibold " +
+                          (agendaDate === day
+                            ? "bg-rose text-white"
+                            : "bg-white text-rose-dark border border-line")
+                        }
+                        onClick={() => setAgendaDate(day)}
+                      >
+                        {title}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      className="text-sm underline underline-offset-4 px-2"
+                      onClick={() => loadAll()}
+                    >
+                      Atualizar
+                    </button>
+                  </div>
                   <div className="grid gap-2 sm:grid-cols-2">
                     <input
                       aria-label="Pesquisar cliente"
@@ -736,42 +791,13 @@ export function AdminDashboard({
                             </p>
                           )}
                           {["CONFIRMED", "PENDING"].includes(appt.status) && (
-                            <details>
-                              <summary className="cursor-pointer text-sm text-rose-dark font-bold">
-                                Remarcar atendimento
-                              </summary>
-                              <form
-                                className="grid gap-2 sm:grid-cols-3"
-                                onSubmit={(e) => {
-                                  e.preventDefault();
-                                  const form = new FormData(e.currentTarget);
-                                  updateAppointment(appt.id, {
-                                    date: String(form.get("date")),
-                                    startTime: String(form.get("time")),
-                                  });
-                                }}
-                              >
-                                <input
-                                  type="date"
-                                  name="date"
-                                  aria-label="Nova data"
-                                  required
-                                  defaultValue={appt.date}
-                                  className="studio-field"
-                                />
-                                <input
-                                  type="time"
-                                  name="time"
-                                  aria-label="Novo horário"
-                                  required
-                                  defaultValue={appt.startTime}
-                                  className="studio-field"
-                                />
-                                <button className="text-rose-dark font-bold">
-                                  Salvar horário
-                                </button>
-                              </form>
-                            </details>
+                            <Reschedule
+                              key={appt.id + appt.date + appt.startTime}
+                              visit={appt}
+                              onSave={(data) =>
+                                updateAppointment(appt.id, data)
+                              }
+                            />
                           )}
                           <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-line/70">
                             <select

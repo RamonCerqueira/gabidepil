@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { withAdminRls } from "@/lib/prisma";
 import { createSessionCookie } from "@/lib/auth";
 
 const loginSchema = z.object({
@@ -20,9 +20,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const user = await prisma.user.findUnique({
-      where: { email: parsed.data.email.toLowerCase().trim() },
-    });
+    const user = await withAdminRls((tx) =>
+      tx.user.findUnique({
+        where: { email: parsed.data.email.toLowerCase().trim() },
+      }),
+    );
 
     if (!user || !user.active) {
       return NextResponse.json(
