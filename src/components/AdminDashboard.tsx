@@ -16,6 +16,9 @@ import {
   Loader2,
   LogOut,
   MessageCircle,
+  Pause,
+  Pencil,
+  Play,
   Plus,
   Scissors,
   Settings,
@@ -23,6 +26,7 @@ import {
   Upload,
   Users,
   Wallet,
+  X,
 } from "lucide-react";
 import {
   buildWhatsAppLink,
@@ -145,6 +149,7 @@ export function AdminDashboard({
   const [toast, setToast] = useState("");
 
   const [creating, setCreating] = useState(false);
+  const [editingService, setEditingService] = useState<ServiceItem | null>(null);
   const [agendaDate, setAgendaDate] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("ACTIVE");
@@ -1242,216 +1247,320 @@ export function AdminDashboard({
                     services.map((svc) => (
                       <div
                         key={svc.id}
-                        className="soft-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3"
+                        className={`soft-card rounded-2xl px-4 py-3.5 sm:px-5 flex items-center justify-between gap-4 transition ${
+                          svc.active ? "bg-white hover:border-rose/40" : "bg-cream/60 opacity-70"
+                        }`}
                       >
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <p className="font-semibold text-espresso">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p
+                              className={`font-semibold truncate ${
+                                svc.active ? "text-espresso" : "text-muted line-through"
+                              }`}
+                            >
                               {svc.name}
                             </p>
-                            <span className="text-[11px] rounded-full bg-champagne px-2 py-0.5 text-espresso-soft">
+                            <span className="text-[11px] rounded-full bg-champagne px-2.5 py-0.5 text-espresso-soft shrink-0">
                               {svc.category?.name}
                             </span>
+                            {svc.featured && svc.active && (
+                              <span className="text-[10px] rounded-full bg-rose-soft text-rose-dark px-2 py-0.5 font-semibold shrink-0">
+                                Destaque
+                              </span>
+                            )}
                             {!svc.active && (
-                              <span className="text-[11px] rounded-full bg-red-50 text-red-600 px-2 py-0.5">
+                              <span className="text-[11px] rounded-full bg-red-50 text-red-600 px-2 py-0.5 font-medium shrink-0">
                                 Pausado
                               </span>
                             )}
                           </div>
-                          <p className="text-xs text-muted mt-0.5">
+                          <p className="text-xs text-muted mt-0.5 tabular-nums">
                             {formatDuration(svc.durationMinutes)} ·{" "}
-                            <strong className="text-rose-dark">
-                              {formatCurrency(
-                                svc.promoPriceCents ?? svc.priceCents,
-                              )}
+                            <strong
+                              className={
+                                (svc.promoPriceCents ?? svc.priceCents) > 0
+                                  ? "text-rose-dark"
+                                  : "text-muted font-medium"
+                              }
+                            >
+                              {(svc.promoPriceCents ?? svc.priceCents) > 0
+                                ? formatCurrency(svc.promoPriceCents ?? svc.priceCents)
+                                : "Valor a definir"}
                             </strong>
-                            {svc.promoPriceCents !== null && (
-                              <span className="line-through ml-1">
+                            {svc.promoPriceCents !== null && svc.promoPriceCents > 0 && (
+                              <span className="line-through ml-1.5">
                                 {formatCurrency(svc.priceCents)}
                               </span>
                             )}
                           </p>
                         </div>
 
-                        <details>
-                          <summary className="cursor-pointer text-rose-dark font-bold text-sm">
-                            Editar serviço
-                          </summary>
-                          <form
-                            className="grid gap-2 text-sm py-3"
-                            onSubmit={async (e) => {
-                              e.preventDefault();
-                              const data = new FormData(e.currentTarget);
-                              const photo = data.get("file");
-                              let imageUrl = data.has("clearPhoto")
-                                ? null
-                                : svc.imageUrl;
-                              if (photo instanceof File && photo.size) {
-                                const body = new FormData();
-                                body.set("file", photo);
-                                const upload = await fetch(
-                                  "/api/admin/upload",
-                                  { method: "POST", body },
-                                );
-                                const result = await upload.json();
-                                if (!upload.ok) {
-                                  showToast(result.error);
-                                  return;
-                                }
-                                imageUrl = result.url;
-                              }
-                              const res = await fetch(
-                                "/api/admin/services/" + svc.id,
-                                {
-                                  method: "PATCH",
-                                  headers: {
-                                    "Content-Type": "application/json",
-                                  },
-                                  body: JSON.stringify({
-                                    imageUrl,
-                                    name: data.get("name"),
-                                    description: data.get("description"),
-                                    priceCents: Math.round(
-                                      Number(data.get("price")) * 100,
-                                    ),
-                                    promoPriceCents: data.get("promo")
-                                      ? Math.round(
-                                          Number(data.get("promo")) * 100,
-                                        )
-                                      : null,
-                                    durationMinutes: Number(
-                                      data.get("minutes"),
-                                    ),
-                                    categoryId:
-                                      data.get("categoryId") || svc.categoryId,
-                                    featured: data.has("featured"),
-                                  }),
-                                },
-                              );
-                              if (res.ok) {
-                                await loadAll();
-                                showToast("Serviço atualizado.");
-                              } else showToast("Confira os dados do serviço.");
-                            }}
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setEditingService(svc)}
+                            aria-label={`Editar ${svc.name}`}
+                            title="Editar serviço"
+                            className="w-9 h-9 rounded-full border border-line bg-white text-espresso hover:border-espresso hover:bg-cream flex items-center justify-center transition"
                           >
-                            <label>
-                              Nome
-                              <input
-                                required
-                                className="studio-field"
-                                name="name"
-                                defaultValue={svc.name}
-                              />
-                            </label>
-                            <label>
-                              Trocar foto
-                              <input
-                                type="file"
-                                name="file"
-                                accept="image/jpeg,image/png,image/webp"
-                                className="block max-w-full"
-                              />
-                            </label>
-                            {svc.imageUrl && (
-                              <label>
-                                <input type="checkbox" name="clearPhoto" />
-                                Remover foto
-                              </label>
-                            )}
-                            <label>
-                              Categoria
-                              <select
-                                className="studio-field"
-                                name="categoryId"
-                                defaultValue={svc.categoryId}
-                              >
-                                {categories.map((c) => (
-                                  <option key={c.id} value={c.id}>
-                                    {c.name}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                            <label>
-                              Descrição
-                              <textarea
-                                className="studio-field"
-                                name="description"
-                                defaultValue={svc.description ?? ""}
-                              />
-                            </label>
-                            <label>
-                              Preço (R$)
-                              <input
-                                required
-                                className="studio-field"
-                                name="price"
-                                type="number"
-                                step=".01"
-                                min="0"
-                                defaultValue={svc.priceCents / 100}
-                              />
-                            </label>
-                            <label>
-                              Promoção (R$)
-                              <input
-                                className="studio-field"
-                                name="promo"
-                                type="number"
-                                step=".01"
-                                min="0"
-                                defaultValue={
-                                  svc.promoPriceCents == null
-                                    ? ""
-                                    : svc.promoPriceCents / 100
-                                }
-                              />
-                            </label>
-                            <label>
-                              Duração (min)
-                              <input
-                                required
-                                className="studio-field"
-                                name="minutes"
-                                type="number"
-                                min="5"
-                                max="480"
-                                defaultValue={svc.durationMinutes}
-                              />
-                            </label>
-                            <label>
-                              <input
-                                type="checkbox"
-                                name="featured"
-                                defaultChecked={svc.featured}
-                              />{" "}
-                              Destaque
-                            </label>
-                            <button className="bg-rose rounded-full text-white py-3">
-                              Salvar alterações
-                            </button>
-                          </form>
-                        </details>
-                        <div className="flex items-center gap-2">
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => handleToggleService(svc)}
-                            className="rounded-full border border-line px-3 py-1 text-xs font-medium hover:bg-champagne transition"
+                            aria-label={svc.active ? `Pausar ${svc.name}` : `Ativar ${svc.name}`}
+                            title={svc.active ? "Pausar serviço" : "Ativar serviço"}
+                            className={`w-9 h-9 rounded-full border flex items-center justify-center transition ${
+                              svc.active
+                                ? "border-line bg-white text-espresso-soft hover:border-amber-400 hover:bg-amber-50 hover:text-amber-700"
+                                : "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                            }`}
                           >
-                            {svc.active ? "Pausar" : "Ativar"}
+                            {svc.active ? (
+                              <Pause className="w-3.5 h-3.5" />
+                            ) : (
+                              <Play className="w-3.5 h-3.5" />
+                            )}
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDeleteService(svc.id)}
-                            className="p-1.5 text-muted hover:text-red-600"
+                            aria-label={`Excluir ${svc.name}`}
+                            title="Excluir serviço"
+                            className="w-9 h-9 rounded-full border border-line bg-white text-muted hover:border-red-200 hover:bg-red-50 hover:text-red-600 flex items-center justify-center transition"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       </div>
                     ))
                   )}
                 </div>
+              </div>
+            )}
+
+            {/* Gaveta lateral de edição de serviço */}
+            {editingService && (
+              <div
+                className="fixed inset-0 z-50"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Editar serviço"
+              >
+                <div
+                  onClick={() => setEditingService(null)}
+                  className="absolute inset-0 bg-espresso-deep/50 backdrop-blur-[3px]"
+                />
+                <aside className="absolute top-0 right-0 h-full w-full max-w-[460px] bg-white shadow-2xl flex flex-col">
+                  <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-line bg-espresso text-white">
+                    <div>
+                      <p className="text-[10px] uppercase tracking-[0.2em] text-white/60">
+                        Serviço
+                      </p>
+                      <h3 className="font-display text-2xl leading-tight">
+                        Editar serviço
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditingService(null)}
+                      aria-label="Fechar edição"
+                      className="w-9 h-9 rounded-full border border-white/25 text-white hover:bg-white/15 flex items-center justify-center transition"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <form
+                    key={editingService.id}
+                    className="flex-1 overflow-y-auto p-6 space-y-4 text-sm"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      const data = new FormData(e.currentTarget);
+                      const photo = data.get("file");
+                      let imageUrl = data.has("clearPhoto")
+                        ? null
+                        : editingService.imageUrl;
+                      if (photo instanceof File && photo.size) {
+                        const body = new FormData();
+                        body.set("file", photo);
+                        const upload = await fetch("/api/admin/upload", {
+                          method: "POST",
+                          body,
+                        });
+                        const result = await upload.json();
+                        if (!upload.ok) {
+                          showToast(result.error);
+                          return;
+                        }
+                        imageUrl = result.url;
+                      }
+                      const res = await fetch(
+                        "/api/admin/services/" + editingService.id,
+                        {
+                          method: "PATCH",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            imageUrl,
+                            name: data.get("name"),
+                            description: data.get("description"),
+                            priceCents: Math.round(
+                              Number(data.get("price")) * 100,
+                            ),
+                            promoPriceCents: data.get("promo")
+                              ? Math.round(Number(data.get("promo")) * 100)
+                              : null,
+                            durationMinutes: Number(data.get("minutes")),
+                            categoryId:
+                              data.get("categoryId") ||
+                              editingService.categoryId,
+                            featured: data.has("featured"),
+                          }),
+                        },
+                      );
+                      if (res.ok) {
+                        setEditingService(null);
+                        await loadAll();
+                        showToast("Serviço atualizado.");
+                      } else showToast("Confira os dados do serviço.");
+                    }}
+                  >
+                    <label className="block space-y-1">
+                      <span className="text-xs font-semibold text-espresso-soft">
+                        Nome do serviço
+                      </span>
+                      <input
+                        required
+                        className="studio-field"
+                        name="name"
+                        defaultValue={editingService.name}
+                      />
+                    </label>
+
+                    <label className="block space-y-1">
+                      <span className="text-xs font-semibold text-espresso-soft">
+                        Categoria
+                      </span>
+                      <select
+                        className="studio-field"
+                        name="categoryId"
+                        defaultValue={editingService.categoryId}
+                      >
+                        {categories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="block space-y-1">
+                      <span className="text-xs font-semibold text-espresso-soft">
+                        Descrição
+                      </span>
+                      <textarea
+                        rows={3}
+                        className="studio-field"
+                        name="description"
+                        defaultValue={editingService.description ?? ""}
+                      />
+                    </label>
+
+                    <div className="grid grid-cols-2 gap-3">
+                      <label className="block space-y-1">
+                        <span className="text-xs font-semibold text-espresso-soft">
+                          Preço (R$)
+                        </span>
+                        <input
+                          required
+                          className="studio-field"
+                          name="price"
+                          type="number"
+                          step=".01"
+                          min="0"
+                          defaultValue={editingService.priceCents / 100}
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-xs font-semibold text-espresso-soft">
+                          Promoção (R$)
+                        </span>
+                        <input
+                          className="studio-field"
+                          name="promo"
+                          type="number"
+                          step=".01"
+                          min="0"
+                          defaultValue={
+                            editingService.promoPriceCents == null
+                              ? ""
+                              : editingService.promoPriceCents / 100
+                          }
+                        />
+                      </label>
+                    </div>
+
+                    <label className="block space-y-1">
+                      <span className="text-xs font-semibold text-espresso-soft">
+                        Duração (minutos)
+                      </span>
+                      <input
+                        required
+                        className="studio-field"
+                        name="minutes"
+                        type="number"
+                        min="5"
+                        max="480"
+                        defaultValue={editingService.durationMinutes}
+                      />
+                    </label>
+
+                    <div className="rounded-2xl border border-line bg-ivory p-4 space-y-2">
+                      <label className="block space-y-1">
+                        <span className="text-xs font-semibold text-espresso-soft">
+                          Trocar foto
+                        </span>
+                        <input
+                          type="file"
+                          name="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="block w-full text-xs"
+                        />
+                      </label>
+                      {editingService.imageUrl && (
+                        <label className="inline-flex items-center gap-2 text-xs text-red-600">
+                          <input type="checkbox" name="clearPhoto" />
+                          Remover foto atual
+                        </label>
+                      )}
+                    </div>
+
+                    <label className="inline-flex items-center gap-2 text-sm text-espresso">
+                      <input
+                        type="checkbox"
+                        name="featured"
+                        defaultChecked={editingService.featured}
+                      />
+                      Destacar na agenda online
+                    </label>
+
+                    <div className="pt-4 border-t border-line flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setEditingService(null)}
+                        className="rounded-full border border-line px-5 py-3 text-xs font-semibold uppercase tracking-wider text-espresso hover:bg-cream transition"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="submit"
+                        className="flex-1 rounded-full bg-espresso text-white py-3 text-xs font-semibold uppercase tracking-wider hover:bg-rose transition"
+                      >
+                        Salvar alterações
+                      </button>
+                    </div>
+                  </form>
+                </aside>
               </div>
             )}
 
