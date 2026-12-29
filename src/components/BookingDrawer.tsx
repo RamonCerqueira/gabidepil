@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ArrowRight, CalendarDays, X } from "lucide-react";
+import { ArrowRight, CalendarDays } from "lucide-react";
 import { BookingCategory, BookingWidget } from "./BookingWidget";
 
 interface BookingDrawerProps {
@@ -126,29 +126,11 @@ export function BookingDrawer({
           role="dialog"
           aria-modal="true"
           aria-label="Agenda online"
-          className={`absolute top-0 right-0 h-full w-full max-w-[600px] bg-white shadow-2xl flex flex-col transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`absolute top-0 right-0 h-full w-full max-w-[520px] bg-white shadow-2xl flex flex-col transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             open ? "translate-x-0" : "translate-x-full"
           }`}
         >
-          {/* Barra superior da gaveta */}
-          <div className="shrink-0 flex items-center justify-between px-6 py-4 border-b border-line bg-white">
-            <div className="flex items-center gap-2.5">
-              <span className="w-2 h-2 rounded-full bg-rose" />
-              <span className="text-[11px] font-semibold uppercase tracking-[0.22em] text-espresso">
-                {studioName} · Agendamento
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              aria-label="Fechar agenda"
-              className="w-9 h-9 rounded-full border border-line flex items-center justify-center text-espresso hover:border-espresso hover:bg-cream active:scale-95 transition-all"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          {/* Conteúdo rolável com o BookingWidget */}
+          {/* Conteúdo rolável com header único e compacto */}
           <div className="gd-drawer-host flex-1 overflow-y-auto overscroll-contain bg-white">
             <BookingWidget
               key={online ? "online-drawer" : "offline-drawer"}
@@ -157,6 +139,7 @@ export function BookingDrawer({
               address={address}
               studioName={studioName}
               online={online}
+              onClose={() => setOpen(false)}
             />
           </div>
         </aside>

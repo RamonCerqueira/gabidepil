@@ -9,12 +9,17 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock3,
+  Droplets,
+  Layers,
+  Leaf,
   MapPin,
   MessageCircle,
   Moon,
   Plus,
+  Sparkles,
   Sun,
   Sunrise,
+  X,
 } from "lucide-react";
 import {
   buildWhatsAppLink,
@@ -88,6 +93,14 @@ function calendarLink(receipt: Receipt, address: string, studioName: string) {
   );
 }
 
+function categoryIcon(name: string) {
+  const n = name.toLowerCase();
+  if (n.includes("clare") || n.includes("tratamento")) return Droplets;
+  if (n.includes("combo")) return Layers;
+  if (n.includes("blend") || n.includes("natural")) return Leaf;
+  return Sparkles;
+}
+
 export function BookingWidget({
   categories,
   whatsappPhone,
@@ -95,6 +108,7 @@ export function BookingWidget({
   studioName = "Gabi Depil",
   online = true,
   onDone,
+  onClose,
 }: {
   categories: BookingCategory[];
   whatsappPhone: string;
@@ -102,6 +116,7 @@ export function BookingWidget({
   studioName?: string;
   online?: boolean;
   onDone?: () => void;
+  onClose?: () => void;
 }) {
   const groups = categories.filter((c) => c.services.length);
   const [cat, setCat] = useState(groups[0]?.id);
@@ -377,8 +392,20 @@ export function BookingWidget({
         <form onSubmit={submit}>
           <header>
             <div className="gd-brand">
-              <span>{studioName}</span>
-              <small>AGENDA ONLINE</small>
+              <div>
+                <span>{studioName}</span>
+                <small className="ml-2.5">AGENDA ONLINE</small>
+              </div>
+              {onClose && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Fechar agenda"
+                  className="gd-close"
+                >
+                  <X size={16} />
+                </button>
+              )}
             </div>
             <ol>
               {steps.map((s, i) => (
@@ -414,20 +441,33 @@ export function BookingWidget({
                     onChange={(e) => setQuery(e.target.value)}
                   />
                 )}
-                <div className="gd-tabs">
-                  {groups.map((c) => (
-                    <button
-                      type="button"
-                      key={c.id}
-                      aria-pressed={!search && cat === c.id}
-                      onClick={() => {
-                        setQuery("");
-                        setCat(c.id);
-                      }}
-                    >
-                      {c.name}
-                    </button>
-                  ))}
+                <div className="gd-cats" role="tablist" aria-label="Categorias de serviços">
+                  {groups.map((c) => {
+                    const Icon = categoryIcon(c.name);
+                    const active = !search && cat === c.id;
+                    return (
+                      <button
+                        type="button"
+                        key={c.id}
+                        role="tab"
+                        aria-selected={active}
+                        data-active={active}
+                        onClick={() => {
+                          setQuery("");
+                          setCat(c.id);
+                        }}
+                      >
+                        <span className="gd-cat-top">
+                          <span className="gd-cat-icon">
+                            <Icon size={15} />
+                          </span>
+                          <span className="gd-cat-count">{c.services.length}</span>
+                        </span>
+                        <strong>{c.name}</strong>
+                        {c.description && <small>{c.description}</small>}
+                      </button>
+                    );
+                  })}
                 </div>
                 {selected.length > 0 && (
                   <div className="flex flex-wrap gap-2 py-2">
