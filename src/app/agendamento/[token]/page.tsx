@@ -34,7 +34,7 @@ export default async function AppointmentDetailPage({
 
   const studioPhone = settings?.whatsappPhone || "5571987687031";
   const waMsg = `Olá Gabi! Estou falando sobre meu agendamento de ${formatDateBR(
-    appointment.date
+    appointment.date,
   )} às ${appointment.startTime} (${appointment.services
     .map((s) => s.serviceName)
     .join(", ")}).`;
@@ -43,7 +43,7 @@ export default async function AppointmentDetailPage({
     appointment.status === "PENDING" || appointment.status === "CONFIRMED";
 
   return (
-    <main className="min-h-screen bg-ivory py-12 px-4">
+    <main className="studio-portal min-h-screen bg-ivory py-12 px-4">
       <div className="max-w-lg mx-auto space-y-6">
         <div className="text-center">
           <Link href="/" className="inline-block">
@@ -77,11 +77,14 @@ export default async function AppointmentDetailPage({
             </div>
             <div className="flex items-center gap-2 text-espresso font-medium">
               <Clock className="w-4 h-4 text-rose" />
-              {appointment.startTime} – {appointment.endTime} ({formatDuration(appointment.totalMinutes)})
+              {appointment.startTime} – {appointment.endTime} (
+              {formatDuration(appointment.totalMinutes)})
             </div>
             <div className="flex items-center gap-2 text-espresso-soft">
               <MapPin className="w-4 h-4 text-rose" />
-              {settings?.addressLine || "R. Santos Titara, 12 - Massaranduba"}, {settings?.cityState || "Salvador - BA"}
+              {settings?.addressLine ||
+                "R. Santos Titara, 12 - Massaranduba"},{" "}
+              {settings?.cityState || "Salvador - BA"}
             </div>
           </div>
 
@@ -90,7 +93,10 @@ export default async function AppointmentDetailPage({
               Serviços escolhidos
             </p>
             {appointment.services.map((s) => (
-              <div key={s.id} className="flex justify-between py-1 border-b border-line/60">
+              <div
+                key={s.id}
+                className="flex justify-between py-1 border-b border-line/60"
+              >
                 <span className="text-espresso">{s.serviceName}</span>
                 <span className="font-semibold text-espresso">
                   {formatCurrency(s.priceCents)}
@@ -104,7 +110,9 @@ export default async function AppointmentDetailPage({
               </span>
             </div>
             <p className="text-xs text-muted">
-              Pagamento: {PAYMENT_METHOD_LABELS_PT[appointment.paymentMethod] || appointment.paymentMethod}
+              Pagamento:{" "}
+              {PAYMENT_METHOD_LABELS_PT[appointment.paymentMethod] ||
+                appointment.paymentMethod}
             </p>
           </div>
 
@@ -123,7 +131,10 @@ export default async function AppointmentDetailPage({
         </div>
 
         <p className="text-center">
-          <Link href="/" className="text-xs text-muted hover:text-espresso underline">
+          <Link
+            href="/"
+            className="text-xs text-muted hover:text-espresso underline"
+          >
             Voltar para a página inicial
           </Link>
         </p>

@@ -7,6 +7,7 @@
 
 ALTER TABLE "users" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "studio_settings" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "site_content" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "business_hours" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "blocked_slots" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "categories" ENABLE ROW LEVEL SECURITY;
@@ -26,6 +27,12 @@ BEGIN
   RETURN current_setting('app.role', true) = 'ADMIN';
 END;
 $$ LANGUAGE plpgsql STABLE;
+
+DROP POLICY IF EXISTS site_content_public_read ON "site_content";
+CREATE POLICY site_content_public_read ON "site_content" FOR SELECT USING (true);
+DROP POLICY IF EXISTS site_content_admin_write ON "site_content";
+CREATE POLICY site_content_admin_write ON "site_content"
+  FOR ALL USING (is_admin_context()) WITH CHECK (is_admin_context());
 
 -- Leitura pública controlada (catálogo, horários, configurações públicas, cursos e avaliações)
 DROP POLICY IF EXISTS studio_settings_public_read ON "studio_settings";

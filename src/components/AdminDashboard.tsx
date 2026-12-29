@@ -1,5 +1,7 @@
 "use client";
 
+import { ContentEditor, Records } from "./admin/Editors";
+import { PanelsTopLeft, Star, ShieldCheck } from "lucide-react";
 import { BookingWidget } from "./BookingWidget";
 import { PAYMENT_METHOD_LABELS_PT } from "@/lib/format";
 import { useEffect, useState } from "react";
@@ -45,15 +47,21 @@ type Tab =
   | "financeiro"
   | "cursos"
   | "whatsapp"
+  | "content"
+  | "reviews"
+  | "users"
   | "config";
 
 interface Category {
   id: string;
   name: string;
   slug: string;
+  active: boolean;
+  sortOrder: number;
 }
 
 interface ServiceItem {
+  imageUrl: string | null;
   id: string;
   categoryId: string;
   name: string;
@@ -77,6 +85,7 @@ interface AppointmentItem {
   paymentStatus: string;
   paymentMethod: string;
   notes: string | null;
+  adminNotes: string | null;
   client: { name: string; phone: string };
   services: { id: string; serviceName: string }[];
 }
@@ -91,6 +100,12 @@ interface BlockedSlotItem {
 }
 
 interface SettingsState {
+  studioName: string;
+  tagline: string;
+  instagramHandle: string;
+  instagramUrl: string;
+  googleMapsUrl: string;
+  googleReviewUrl: string;
   heroTitle: string;
   heroSubtitle: string;
   cityState: string;
@@ -115,7 +130,13 @@ interface SettingsState {
   autoWhatsappEnabled: boolean;
 }
 
-export function AdminDashboard({ userName }: { userName: string }) {
+export function AdminDashboard({
+  userName,
+  isAdmin,
+}: {
+  userName: string;
+  isAdmin: boolean;
+}) {
   const router = useRouter();
   const [tab, setTab] = useState<Tab>("agenda");
   const [loading, setLoading] = useState(true);
@@ -131,6 +152,12 @@ export function AdminDashboard({ userName }: { userName: string }) {
   const [blockedSlots, setBlockedSlots] = useState<BlockedSlotItem[]>([]);
   const [hours, setHours] = useState<BusinessHourItem[]>([]);
   const [settings, setSettings] = useState<SettingsState>({
+    studioName: "Gabi Depil",
+    tagline: "",
+    instagramHandle: "",
+    instagramUrl: "",
+    googleMapsUrl: "",
+    googleReviewUrl: "",
     heroTitle: "",
     heroSubtitle: "",
     cityState: "Salvador - BA",
@@ -234,6 +261,7 @@ export function AdminDashboard({ userName }: { userName: string }) {
       paymentMethod?: string;
       date?: string;
       startTime?: string;
+      adminNotes?: string;
     },
   ) {
     const res = await fetch(`/api/admin/appointments/${id}`, {
@@ -248,7 +276,7 @@ export function AdminDashboard({ userName }: { userName: string }) {
       );
       showToast("Agendamento atualizado.");
       if (payload.date) await loadAll();
-    } else showToast((await res.json()).error || "Falha ao atualizar.");
+    } else showToast((await res.json().catch(() => ({}))).error || "Falha ao atualizar.");
   }
 
   async function handleAddCategory(e: React.FormEvent) {
@@ -415,12 +443,12 @@ export function AdminDashboard({ userName }: { userName: string }) {
     .reduce((acc, a) => acc + a.totalPriceCents, 0);
 
   return (
-    <div className="min-h-screen bg-ivory text-espresso">
+    <div className="studio-admin min-h-screen bg-ivory text-espresso">
       {/* Topbar */}
       <header className="bg-white border-b border-line sticky top-0 z-30">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <BrandLogo compact />
+            <BrandLogo compact studioName={settings.studioName} />
             <span className="hidden sm:inline-block text-xs rounded-full bg-rose-soft text-rose-dark px-2.5 py-0.5 font-semibold">
               Painel
             </span>
@@ -448,7 +476,10 @@ export function AdminDashboard({ userName }: { userName: string }) {
       </header>
 
       {toast && (
-        <div className="fixed top-20 right-4 z-50 rounded-2xl bg-espresso text-white px-4 py-2.5 text-sm font-medium shadow-lg">
+        <div
+          role="status"
+          className="fixed top-20 right-4 z-50 rounded-2xl bg-espresso text-white px-4 py-2.5 text-sm font-medium shadow-lg"
+        >
           {toast}
         </div>
       )}
@@ -457,10 +488,24 @@ export function AdminDashboard({ userName }: { userName: string }) {
         <section className="rounded-3xl bg-rose-dark text-white px-6 py-7 flex flex-wrap justify-between gap-5 items-center">
           <div>
             <p className="uppercase tracking-[.2em] text-xs">
-              Gabi Depil · Gestão
+              {settings.studioName} · {isAdmin ? "Gestão" : "Equipe"}
             </p>
             <h1 className="font-display text-4xl mt-2">
-              {agendaDate ? formatDateBR(agendaDate) : "De hoje em diante"}
+              {tab === "agenda"
+                ? agendaDate
+                  ? formatDateBR(agendaDate)
+                  : "Agenda do estúdio"
+                : {
+                    servicos: "Catálogo",
+                    clientes: "Relacionamento",
+                    financeiro: "Visão financeira",
+                    cursos: "Cursos e turmas",
+                    whatsapp: "Mensagens",
+                    config: "Preferências",
+                    content: "Página inicial",
+                    reviews: "Depoimentos",
+                    users: "Acessos",
+                  }[tab]}
             </h1>
           </div>
           <button
@@ -475,12 +520,15 @@ export function AdminDashboard({ userName }: { userName: string }) {
         </section>
         {creating && (
           <BookingWidget
-            categories={categories.map((c) => ({
-              ...c,
-              services: services.filter(
-                (s) => s.active && s.categoryId === c.id,
-              ),
-            }))}
+            categories={categories
+              .filter((c) => c.active)
+              .map((c) => ({
+                ...c,
+                services: services.filter(
+                  (s) => s.active && s.categoryId === c.id,
+                ),
+              }))}
+            studioName={settings.studioName}
             whatsappPhone={settings.whatsappPhone}
             address={settings.addressLine + " · " + settings.cityState}
             onDone={() => {
@@ -492,36 +540,37 @@ export function AdminDashboard({ userName }: { userName: string }) {
             }}
           />
         )}
-        {/* Resumo rápido */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-          <div className="soft-card rounded-2xl p-4">
-            <p className="text-xs text-muted">Agendamentos</p>
-            <p className="font-display text-3xl text-espresso mt-1">
-              {appointments.length}
-            </p>
+        {tab === "agenda" && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+            <div className="soft-card rounded-2xl p-4">
+              <p className="text-xs text-muted">Agendamentos</p>
+              <p className="font-display text-3xl text-espresso mt-1">
+                {appointments.length}
+              </p>
+            </div>
+            <div className="soft-card rounded-2xl p-4">
+              <p className="text-xs text-muted">Pendentes</p>
+              <p className="font-display text-3xl text-rose-dark mt-1">
+                {appointments.filter((a) => a.status === "PENDING").length}
+              </p>
+            </div>
+            <div className="soft-card rounded-2xl p-4">
+              <p className="text-xs text-muted">Serviços ativos</p>
+              <p className="font-display text-3xl text-espresso mt-1">
+                {services.filter((s) => s.active).length}
+              </p>
+            </div>
+            <div className="soft-card rounded-2xl p-4">
+              <p className="text-xs text-muted">Total pago no período</p>
+              <p className="font-display text-2xl sm:text-3xl text-gold-dark mt-1">
+                {formatCurrency(confirmedRevenue)}
+              </p>
+            </div>
           </div>
-          <div className="soft-card rounded-2xl p-4">
-            <p className="text-xs text-muted">Pendentes</p>
-            <p className="font-display text-3xl text-rose-dark mt-1">
-              {appointments.filter((a) => a.status === "PENDING").length}
-            </p>
-          </div>
-          <div className="soft-card rounded-2xl p-4">
-            <p className="text-xs text-muted">Serviços ativos</p>
-            <p className="font-display text-3xl text-espresso mt-1">
-              {services.filter((s) => s.active).length}
-            </p>
-          </div>
-          <div className="soft-card rounded-2xl p-4">
-            <p className="text-xs text-muted">Total pago no período</p>
-            <p className="font-display text-2xl sm:text-3xl text-gold-dark mt-1">
-              {formatCurrency(confirmedRevenue)}
-            </p>
-          </div>
-        </div>
+        )}
 
         {/* Abas */}
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <div className="studio-nav">
           {[
             { id: "agenda", label: "Agenda", icon: Calendar },
             { id: "servicos", label: "Serviços", icon: Scissors },
@@ -529,25 +578,34 @@ export function AdminDashboard({ userName }: { userName: string }) {
             { id: "financeiro", label: "Financeiro", icon: Wallet },
             { id: "cursos", label: "Cursos", icon: GraduationCap },
             { id: "whatsapp", label: "WhatsApp", icon: MessageCircle },
-            { id: "config", label: "Avisos & Config", icon: Settings },
-          ].map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id as Tab)}
-                className={`shrink-0 inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition border ${
-                  tab === item.id
-                    ? "bg-espresso text-white border-espresso"
-                    : "bg-white text-espresso-soft border-line hover:border-rose/50"
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                {item.label}
-              </button>
-            );
-          })}
+            { id: "content", label: "Site", icon: PanelsTopLeft },
+            { id: "reviews", label: "Avaliações", icon: Star },
+            { id: "users", label: "Equipe", icon: ShieldCheck },
+            { id: "config", label: "Configurações", icon: Settings },
+          ]
+            .filter((item) => isAdmin || item.id === "agenda")
+            .map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  aria-pressed={tab === item.id}
+                  onClick={() => {
+                    setCreating(false);
+                    setTab(item.id as Tab);
+                  }}
+                  className={`shrink-0 inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition border ${
+                    tab === item.id
+                      ? "bg-espresso text-white border-espresso"
+                      : "bg-white text-espresso-soft border-line hover:border-rose/50"
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {item.label}
+                </button>
+              );
+            })}
         </div>
 
         {loading ? (
@@ -609,7 +667,7 @@ export function AdminDashboard({ userName }: { userName: string }) {
                     filtered.map((appt) => {
                       const waUrl = buildWhatsAppLink(
                         appt.client.phone,
-                        `Olá ${appt.client.name}! ✨ Passando para falar sobre seu horário na Gabi Depil no dia ${formatDateBR(
+                        `Olá ${appt.client.name}! ✨ Passando para falar sobre seu horário na ${settings.studioName} no dia ${formatDateBR(
                           appt.date,
                         )} às ${appt.startTime}.`,
                       );
@@ -644,6 +702,34 @@ export function AdminDashboard({ userName }: { userName: string }) {
                             </div>
                           </div>
 
+                          <details>
+                            <summary className="text-sm cursor-pointer font-semibold text-rose-dark">
+                              Anotações internas
+                            </summary>
+                            <form
+                              onSubmit={(e) => {
+                                e.preventDefault();
+                                updateAppointment(appt.id, {
+                                  adminNotes: String(
+                                    new FormData(e.currentTarget).get(
+                                      "notes",
+                                    ) ?? "",
+                                  ),
+                                });
+                              }}
+                            >
+                              <textarea
+                                aria-label="Anotações internas"
+                                name="notes"
+                                className="studio-field"
+                                maxLength={500}
+                                defaultValue={appt.adminNotes ?? ""}
+                              />
+                              <button className="text-sm font-semibold text-rose-dark">
+                                Salvar anotações
+                              </button>
+                            </form>
+                          </details>
                           {appt.notes && (
                             <p className="text-sm">
                               Observações · {appt.notes}
@@ -948,6 +1034,66 @@ export function AdminDashboard({ userName }: { userName: string }) {
                         Criar
                       </button>
                     </form>
+                    {categories.map((c) => (
+                      <details key={c.id}>
+                        <summary className="py-2 cursor-pointer text-sm">
+                          {c.name} · {c.active ? "Visível" : "Pausada"}
+                        </summary>
+                        <form
+                          className="grid gap-2 py-2"
+                          onSubmit={async (e) => {
+                            e.preventDefault();
+                            const f = new FormData(e.currentTarget);
+                            const r = await fetch("/api/admin/categories", {
+                              method: "PATCH",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({
+                                id: c.id,
+                                name: f.get("name"),
+                                active: f.has("active"),
+                                sortOrder: Number(f.get("sortOrder")),
+                              }),
+                            });
+                            if (r.ok) {
+                              await loadAll();
+                              showToast("Categoria salva.");
+                            } else showToast("Erro ao salvar categoria.");
+                          }}
+                        >
+                          <label>
+                            Nome
+                            <input
+                              className="studio-field"
+                              name="name"
+                              required
+                              minLength={2}
+                              defaultValue={c.name}
+                            />
+                          </label>
+                          <label>
+                            Ordem
+                            <input
+                              className="studio-field"
+                              name="sortOrder"
+                              type="number"
+                              min={0}
+                              defaultValue={c.sortOrder}
+                            />
+                          </label>
+                          <label>
+                            <input
+                              name="active"
+                              type="checkbox"
+                              defaultChecked={c.active}
+                            />{" "}
+                            Exibir no site
+                          </label>
+                          <button className="studio-action">
+                            Salvar categoria
+                          </button>
+                        </form>
+                      </details>
+                    ))}
                   </div>
                 </div>
 
@@ -1004,6 +1150,24 @@ export function AdminDashboard({ userName }: { userName: string }) {
                             onSubmit={async (e) => {
                               e.preventDefault();
                               const data = new FormData(e.currentTarget);
+                              const photo = data.get("file");
+                              let imageUrl = data.has("clearPhoto")
+                                ? null
+                                : svc.imageUrl;
+                              if (photo instanceof File && photo.size) {
+                                const body = new FormData();
+                                body.set("file", photo);
+                                const upload = await fetch(
+                                  "/api/admin/upload",
+                                  { method: "POST", body },
+                                );
+                                const result = await upload.json();
+                                if (!upload.ok) {
+                                  showToast(result.error);
+                                  return;
+                                }
+                                imageUrl = result.url;
+                              }
                               const res = await fetch(
                                 "/api/admin/services/" + svc.id,
                                 {
@@ -1012,6 +1176,7 @@ export function AdminDashboard({ userName }: { userName: string }) {
                                     "Content-Type": "application/json",
                                   },
                                   body: JSON.stringify({
+                                    imageUrl,
                                     name: data.get("name"),
                                     description: data.get("description"),
                                     priceCents: Math.round(
@@ -1025,6 +1190,8 @@ export function AdminDashboard({ userName }: { userName: string }) {
                                     durationMinutes: Number(
                                       data.get("minutes"),
                                     ),
+                                    categoryId:
+                                      data.get("categoryId") || svc.categoryId,
                                     featured: data.has("featured"),
                                   }),
                                 },
@@ -1043,6 +1210,35 @@ export function AdminDashboard({ userName }: { userName: string }) {
                                 name="name"
                                 defaultValue={svc.name}
                               />
+                            </label>
+                            <label>
+                              Trocar foto
+                              <input
+                                type="file"
+                                name="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                className="block max-w-full"
+                              />
+                            </label>
+                            {svc.imageUrl && (
+                              <label>
+                                <input type="checkbox" name="clearPhoto" />
+                                Remover foto
+                              </label>
+                            )}
+                            <label>
+                              Categoria
+                              <select
+                                className="studio-field"
+                                name="categoryId"
+                                defaultValue={svc.categoryId}
+                              >
+                                {categories.map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    {c.name}
+                                  </option>
+                                ))}
+                              </select>
                             </label>
                             <label>
                               Descrição
@@ -1127,6 +1323,9 @@ export function AdminDashboard({ userName }: { userName: string }) {
               </div>
             )}
 
+            {tab === "content" && <ContentEditor onToast={showToast} />}
+            {tab === "reviews" && <Records onToast={showToast} />}
+            {tab === "users" && <Records users onToast={showToast} />}
             {tab === "clientes" && <ClientsTab onToast={showToast} />}
 
             {tab === "financeiro" && <FinanceTab onToast={showToast} />}
@@ -1202,6 +1401,16 @@ export function AdminDashboard({ userName }: { userName: string }) {
                     </h2>
                     {(
                       [
+                        ["studioName", "Nome do estúdio"],
+                        ["tagline", "Assinatura da marca"],
+                        ["instagramHandle", "Usuário do Instagram"],
+                        ["instagramUrl", "Link do Instagram"],
+                        ["googleMapsUrl", "Link do Google Maps"],
+                        ["googleReviewUrl", "Link de avaliações do Google"],
+                        [
+                          "noticeLinkUrl",
+                          "Destino do aviso (#seção ou https://)",
+                        ],
                         ["heroTitle", "Título da página"],
                         ["heroSubtitle", "Apresentação"],
                         ["addressLine", "Endereço"],

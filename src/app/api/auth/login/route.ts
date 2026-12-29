@@ -14,7 +14,10 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = loginSchema.safeParse(body);
     if (!parsed.success) {
-      return NextResponse.json({ error: "E-mail ou senha inválidos." }, { status: 400 });
+      return NextResponse.json(
+        { error: "E-mail ou senha inválidos." },
+        { status: 400 },
+      );
     }
 
     const user = await prisma.user.findUnique({
@@ -22,16 +25,23 @@ export async function POST(req: NextRequest) {
     });
 
     if (!user || !user.active) {
-      return NextResponse.json({ error: "Credenciais inválidas." }, { status: 401 });
+      return NextResponse.json(
+        { error: "Credenciais inválidas." },
+        { status: 401 },
+      );
     }
 
     const ok = await bcrypt.compare(parsed.data.password, user.passwordHash);
     if (!ok) {
-      return NextResponse.json({ error: "Credenciais inválidas." }, { status: 401 });
+      return NextResponse.json(
+        { error: "Credenciais inválidas." },
+        { status: 401 },
+      );
     }
 
     await createSessionCookie({
       userId: user.id,
+      version: user.updatedAt.getTime(),
       email: user.email,
       name: user.name,
       role: user.role,

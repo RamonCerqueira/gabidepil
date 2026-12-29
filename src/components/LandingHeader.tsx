@@ -6,9 +6,10 @@ import { Lock } from "lucide-react";
 
 interface LandingHeaderProps {
   studioName: string;
+  hasCourses: boolean;
 }
 
-export function LandingHeader({ studioName }: LandingHeaderProps) {
+export function LandingHeader({ studioName, hasCourses }: LandingHeaderProps) {
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -28,28 +29,45 @@ export function LandingHeader({ studioName }: LandingHeaderProps) {
           : "bg-white border-b border-transparent"
       }`}
     >
-      <div className="max-w-[1440px] mx-auto px-6 md:px-10 lg:px-14 h-full flex items-center justify-between gap-6">
+      <div className="max-w-[1440px] mx-auto px-6 md:px-10 lg:px-14 h-full flex items-center justify-between gap-3">
         <Link
           href="/"
-          className="font-display text-xl sm:text-2xl tracking-[0.18em] uppercase text-espresso font-medium shrink-0"
+          className="font-display text-xl sm:text-2xl tracking-[0.18em] uppercase text-espresso font-medium truncate"
         >
           {studioName}
         </Link>
 
-        <nav className="hidden md:flex items-center gap-9 text-[12px] font-medium uppercase tracking-[0.16em] text-espresso-soft">
-          <a href="#tratamentos" className="nav-link hover:text-espresso transition">
+        <nav className="hidden lg:flex items-center gap-9 text-[12px] font-medium uppercase tracking-[0.16em] text-espresso-soft">
+          <a
+            href="#tratamentos"
+            className="nav-link hover:text-espresso transition"
+          >
             Tratamentos
           </a>
-          <a href="#clareamento" className="nav-link hover:text-espresso transition">
+          <a
+            href="#clareamento"
+            className="nav-link hover:text-espresso transition"
+          >
             Clareamento
           </a>
-          <a href="#agendamento" className="nav-link hover:text-espresso transition">
+          <a
+            href="#agendamento"
+            className="nav-link hover:text-espresso transition"
+          >
             Agendar
           </a>
-          <a href="#cursos" className="nav-link hover:text-espresso transition">
-            Cursos
-          </a>
-          <a href="#contato" className="nav-link hover:text-espresso transition">
+          {hasCourses && (
+            <a
+              href="#cursos"
+              className="nav-link hover:text-espresso transition"
+            >
+              Cursos
+            </a>
+          )}
+          <a
+            href="#contato"
+            className="nav-link hover:text-espresso transition"
+          >
             Contato
           </a>
         </nav>

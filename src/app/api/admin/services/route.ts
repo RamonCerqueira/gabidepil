@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/auth";
+import { getSession, requireAdmin } from "@/lib/auth";
 import { withAdminRls } from "@/lib/prisma";
 
 const createSchema = z.object({
@@ -16,17 +16,22 @@ const createSchema = z.object({
 });
 
 export async function GET() {
-  const session = await requireAdmin();
-  if (!session) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  const session = await getSession();
+  if (!session)
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
 
   const [services, categories] = await withAdminRls((tx) =>
     Promise.all([
       tx.service.findMany({
         include: { category: true },
-        orderBy: [{ category: { sortOrder: "asc" } }, { sortOrder: "asc" }, { name: "asc" }],
+        orderBy: [
+          { category: { sortOrder: "asc" } },
+          { sortOrder: "asc" },
+          { name: "asc" },
+        ],
       }),
       tx.category.findMany({ orderBy: { sortOrder: "asc" } }),
-    ])
+    ]),
   );
 
   return NextResponse.json({ services, categories });
@@ -34,12 +39,16 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   const session = await requireAdmin();
-  if (!session) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  if (!session)
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
 
   const body = await req.json();
   const parsed = createSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Dados do serviço inválidos." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Dados do serviço inválidos." },
+      { status: 400 },
+    );
   }
 
   const service = await withAdminRls((tx) =>
@@ -56,7 +65,7 @@ export async function POST(req: NextRequest) {
         active: parsed.data.active ?? true,
       },
       include: { category: true },
-    })
+    }),
   );
 
   return NextResponse.json({ service }, { status: 201 });

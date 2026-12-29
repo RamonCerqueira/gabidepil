@@ -37,7 +37,7 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main className="min-h-screen bg-ivory flex items-center justify-center px-4 py-12">
+    <main className="studio-portal studio-login min-h-screen bg-ivory flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
           <Link href="/" className="inline-block">
@@ -45,12 +45,17 @@ export default function AdminLoginPage() {
           </Link>
         </div>
 
-        <form onSubmit={handleSubmit} className="soft-card rounded-3xl p-7 sm:p-8 space-y-5">
+        <form
+          onSubmit={handleSubmit}
+          className="soft-card rounded-3xl p-7 sm:p-8 space-y-5"
+        >
           <div className="text-center space-y-1">
             <div className="w-10 h-10 rounded-full bg-rose-soft text-rose flex items-center justify-center mx-auto mb-2">
               <Lock className="w-5 h-5" />
             </div>
-            <h1 className="font-display text-3xl text-espresso">Painel Administrativo</h1>
+            <h1 className="font-display text-3xl text-espresso">
+              Painel Administrativo
+            </h1>
             <p className="text-xs text-muted">
               Acesso exclusivo para gerenciar agenda, serviços, preços e avisos.
             </p>
@@ -58,7 +63,9 @@ export default function AdminLoginPage() {
 
           <div className="space-y-3.5">
             <div>
-              <label className="block text-xs font-medium text-espresso-soft mb-1">E-mail</label>
+              <label className="block text-xs font-medium text-espresso-soft mb-1">
+                E-mail
+              </label>
               <input
                 type="email"
                 required
@@ -70,7 +77,9 @@ export default function AdminLoginPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-espresso-soft mb-1">Senha</label>
+              <label className="block text-xs font-medium text-espresso-soft mb-1">
+                Senha
+              </label>
               <input
                 type="password"
                 required
@@ -82,7 +91,11 @@ export default function AdminLoginPage() {
             </div>
           </div>
 
-          {error && <p className="text-xs text-red-600 font-medium text-center">{error}</p>}
+          {error && (
+            <p className="text-xs text-red-600 font-medium text-center">
+              {error}
+            </p>
+          )}
 
           <button
             type="submit"
@@ -95,7 +108,10 @@ export default function AdminLoginPage() {
         </form>
 
         <p className="text-center">
-          <Link href="/" className="text-xs text-muted hover:text-espresso underline">
+          <Link
+            href="/"
+            className="text-xs text-muted hover:text-espresso underline"
+          >
             Voltar para o site
           </Link>
         </p>

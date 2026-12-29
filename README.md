@@ -2,6 +2,29 @@
 
 Sistema completo de agendamento online, gestão de serviços/preços, avisos, Pix manual e automação de WhatsApp (Evolution API) para a **Gabi Depil** (Massaranduba, Salvador - BA).
 
+## Atualização do painel
+
+Em um banco existente, execute `npm run db:content` e `npm run prisma:generate` antes de iniciar a nova versão. O primeiro comando cria apenas a tabela de conteúdo. Em uma instalação nova, o esquema completo já inclui essa tabela. Para instalações com políticas RLS, aplique `npm run db:rls` depois de criar as tabelas. Configure `SESSION_SECRET` em produção. As sessões anteriores precisam de novo login.
+
+| Área | Operação |
+| --- | --- |
+| Agenda | Criar e remarcar horários, acompanhar pagamentos, registrar anotações e bloquear períodos |
+| Serviços | Criar categorias, ordenar ou pausar grupos, cadastrar fotos, preços e duração |
+| Clientes | Cadastrar contatos, pesquisar e atualizar fichas e notas privadas |
+| Financeiro | Consultar pagamentos e manter entradas e despesas manuais |
+| Cursos | Cadastrar turmas, controlar publicação e acompanhar interessados |
+| WhatsApp | Conferir o histórico recente por estado de envio |
+| Site | Publicar textos, fotos, tratamentos e perguntas frequentes |
+| Avaliações | Cadastrar depoimentos autorizados, ordenar, ocultar ou excluir |
+| Equipe | Criar e suspender contas, redefinir senhas e alterar perfis |
+| Configurações | Ajustar horários, intervalos, aviso, contatos, links, Pix e envio automático |
+
+O perfil Equipe usa a agenda, inclusive pagamentos dos atendimentos e bloqueios. As demais áreas são administrativas. Salvar alterações na conta invalida as sessões dela. A própria conta administrativa não pode ser suspensa ou rebaixada pelo titular.
+
+A agenda pública depende de serviços ativos em categorias visíveis. Valores de exemplo não são cadastrados automaticamente. O financeiro considera recebidos os atendimentos marcados como pagos e não cancelados. Evite repetir esse valor como entrada manual.
+
+Fotos do editor usam o armazenamento persistente de `public/uploads`. As alterações editoriais aparecem no site após publicar. Credenciais, servidor, backups e integrações externas continuam sendo configurações de infraestrutura.
+
 ## Stack
 - **Frontend & Backend:** Next.js 15 (App Router, TypeScript, Tailwind CSS v4)
 - **ORM & Banco:** Prisma 6 + PostgreSQL 16 (com Row Level Security em `prisma/rls.sql`)

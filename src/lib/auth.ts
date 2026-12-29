@@ -1,10 +1,15 @@
+import { prisma } from "./prisma";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 
 const COOKIE_NAME = "gd_session";
 
 function getSecret() {
-  const secret = process.env.SESSION_SECRET || "dev-only-secret-change-in-production-32chars";
+  if (process.env.NODE_ENV === "production" && !process.env.SESSION_SECRET)
+    throw Error("Configure SESSION_SECRET");
+  const secret =
+    process.env.SESSION_SECRET ||
+    "dev-only-secret-change-in-production-32chars";
   return new TextEncoder().encode(secret);
 }
 
@@ -15,7 +20,9 @@ export interface SessionPayload {
   role: "ADMIN" | "STAFF";
 }
 
-export async function createSessionCookie(payload: SessionPayload) {
+export async function createSessionCookie(
+  payload: SessionPayload & { version: number },
+) {
   const token = await new SignJWT({ ...payload })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
@@ -43,12 +50,25 @@ export async function getSession(): Promise<SessionPayload | null> {
     const token = cookieStore.get(COOKIE_NAME)?.value;
     if (!token) return null;
     const { payload } = await jwtVerify(token, getSecret());
-    if (!payload.userId || !payload.email || !payload.role) return null;
+    if (typeof payload.userId !== "string") return null;
+    const user = await prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        active: true,
+        updatedAt: true,
+      },
+    });
+    if (!user?.active || user.updatedAt.getTime() !== payload.version)
+      return null;
     return {
-      userId: String(payload.userId),
-      email: String(payload.email),
-      name: String(payload.name || "Admin"),
-      role: payload.role === "STAFF" ? "STAFF" : "ADMIN",
+      userId: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
     };
   } catch {
     return null;
@@ -57,6 +77,6 @@ export async function getSession(): Promise<SessionPayload | null> {
 
 export async function requireAdmin(): Promise<SessionPayload | null> {
   const session = await getSession();
-  if (!session) return null;
+  if (session?.role !== "ADMIN") return null;
   return session;
 }

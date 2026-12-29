@@ -73,14 +73,14 @@ function label(date: string, options: Intl.DateTimeFormatOptions) {
     .toLocaleDateString("pt-BR", options)
     .replace(".", "");
 }
-function calendarLink(receipt: Receipt, address: string) {
+function calendarLink(receipt: Receipt, address: string, studioName: string) {
   const stamp = (time: string) =>
     receipt.date.replaceAll("-", "") + "T" + time.replace(":", "") + "00";
   return (
     "https://calendar.google.com/calendar/render?" +
     new URLSearchParams({
       action: "TEMPLATE",
-      text: "Gabi Depil · Pré-agendamento",
+      text: studioName + " · Pré-agendamento",
       location: address,
       ctz: "America/Bahia",
       dates: stamp(receipt.startTime) + "/" + stamp(receipt.endTime),
@@ -92,12 +92,14 @@ export function BookingWidget({
   categories,
   whatsappPhone,
   address,
+  studioName = "Gabi Depil",
   online = true,
   onDone,
 }: {
   categories: BookingCategory[];
   whatsappPhone: string;
   address: string;
+  studioName?: string;
   online?: boolean;
   onDone?: () => void;
 }) {
@@ -210,7 +212,8 @@ export function BookingWidget({
   }
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (saving || !ids.length) return;
+    if (saving || !online || !selected.length || selected.length !== ids.length)
+      return;
     if (
       step === 2 &&
       (name.trim().length < 2 ||
@@ -303,7 +306,7 @@ export function BookingWidget({
             Acompanhar agendamento <ArrowRight size={18} />
           </a>
           <a
-            href={calendarLink(receipt, address)}
+            href={calendarLink(receipt, address, studioName)}
             target="_blank"
             rel="noreferrer"
           >
@@ -341,7 +344,7 @@ export function BookingWidget({
         <form onSubmit={submit}>
           <header>
             <div className="gd-brand">
-              <span>Gabi Depil</span>
+              <span>{studioName}</span>
               <small>AGENDA ONLINE</small>
             </div>
             <ol>
@@ -383,9 +386,13 @@ export function BookingWidget({
                 {selected.length > 0 && (
                   <div className="flex flex-wrap gap-2 py-2">
                     {selected.map((s) => (
-                      <button type="button" key={s.id} aria-label={"Remover " + s.name}
+                      <button
+                        type="button"
+                        key={s.id}
+                        aria-label={"Remover " + s.name}
                         className="rounded-full bg-rose-soft text-rose-dark px-3 py-2 text-sm"
-                        onClick={() => toggle(s.id)}>
+                        onClick={() => toggle(s.id)}
+                      >
                         {s.name} ×
                       </button>
                     ))}
@@ -404,6 +411,13 @@ export function BookingWidget({
                           onClick={() => toggle(s.id)}
                         >
                           <span className="gd-copy">
+                            {s.imageUrl?.startsWith("/api/uploads/") && (
+                              <img
+                                className="h-16 w-20 object-cover rounded-xl"
+                                src={s.imageUrl}
+                                alt=""
+                              />
+                            )}
                             <strong>{s.name}</strong>
                             {s.description && <span>{s.description}</span>}
                             <span className="gd-meta">
@@ -483,9 +497,14 @@ export function BookingWidget({
                       <button
                         type="button"
                         onClick={() => {
-                          const index = current && visible.includes(current) ? days.indexOf(current) : offset;
+                          const index =
+                            current && visible.includes(current)
+                              ? days.indexOf(current)
+                              : offset;
                           setMonthly(!monthly);
-                          setOffset(monthly ? Math.floor(index / 7) * 7 : index);
+                          setOffset(
+                            monthly ? Math.floor(index / 7) * 7 : index,
+                          );
                         }}
                       >
                         <CalendarDays size={18} />

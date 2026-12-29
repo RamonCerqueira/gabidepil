@@ -38,13 +38,69 @@ export const DEFAULT_SETTINGS = {
 };
 
 export const DEFAULT_HOURS = [
-  { id: "h0", dayOfWeek: 0, isOpen: false, openTime: "09:00", closeTime: "18:00", breakStart: null, breakEnd: null },
-  { id: "h1", dayOfWeek: 1, isOpen: false, openTime: "09:00", closeTime: "18:00", breakStart: null, breakEnd: null },
-  { id: "h2", dayOfWeek: 2, isOpen: true, openTime: "09:00", closeTime: "18:00", breakStart: null, breakEnd: null },
-  { id: "h3", dayOfWeek: 3, isOpen: true, openTime: "09:00", closeTime: "18:00", breakStart: null, breakEnd: null },
-  { id: "h4", dayOfWeek: 4, isOpen: true, openTime: "09:00", closeTime: "18:00", breakStart: null, breakEnd: null },
-  { id: "h5", dayOfWeek: 5, isOpen: true, openTime: "09:00", closeTime: "18:00", breakStart: null, breakEnd: null },
-  { id: "h6", dayOfWeek: 6, isOpen: true, openTime: "09:00", closeTime: "16:00", breakStart: null, breakEnd: null },
+  {
+    id: "h0",
+    dayOfWeek: 0,
+    isOpen: false,
+    openTime: "09:00",
+    closeTime: "18:00",
+    breakStart: null,
+    breakEnd: null,
+  },
+  {
+    id: "h1",
+    dayOfWeek: 1,
+    isOpen: false,
+    openTime: "09:00",
+    closeTime: "18:00",
+    breakStart: null,
+    breakEnd: null,
+  },
+  {
+    id: "h2",
+    dayOfWeek: 2,
+    isOpen: true,
+    openTime: "09:00",
+    closeTime: "18:00",
+    breakStart: null,
+    breakEnd: null,
+  },
+  {
+    id: "h3",
+    dayOfWeek: 3,
+    isOpen: true,
+    openTime: "09:00",
+    closeTime: "18:00",
+    breakStart: null,
+    breakEnd: null,
+  },
+  {
+    id: "h4",
+    dayOfWeek: 4,
+    isOpen: true,
+    openTime: "09:00",
+    closeTime: "18:00",
+    breakStart: null,
+    breakEnd: null,
+  },
+  {
+    id: "h5",
+    dayOfWeek: 5,
+    isOpen: true,
+    openTime: "09:00",
+    closeTime: "18:00",
+    breakStart: null,
+    breakEnd: null,
+  },
+  {
+    id: "h6",
+    dayOfWeek: 6,
+    isOpen: true,
+    openTime: "09:00",
+    closeTime: "16:00",
+    breakStart: null,
+    breakEnd: null,
+  },
 ];
 
 export const DEFAULT_REVIEWS = [
@@ -86,7 +142,8 @@ export const DEFAULT_CATEGORIES = [
       {
         id: "svc-axilas",
         name: "Axilas",
-        description: "Epilação delicada com Método Espanhol e finalização calmante.",
+        description:
+          "Epilação delicada com Método Espanhol e finalização calmante.",
         priceCents: 3500,
         promoPriceCents: null,
         durationMinutes: 20,
@@ -96,7 +153,8 @@ export const DEFAULT_CATEGORIES = [
       {
         id: "svc-virilha-completa",
         name: "Virilha Completa + Perianal",
-        description: "Atendimento privativo e ágil com cera elástica de alta aderência.",
+        description:
+          "Atendimento privativo e ágil com cera elástica de alta aderência.",
         priceCents: 8000,
         promoPriceCents: null,
         durationMinutes: 45,
@@ -134,7 +192,8 @@ export const DEFAULT_CATEGORIES = [
       {
         id: "svc-clareamento-axilas",
         name: "Clareamento de Axilas",
-        description: "Protocolo renovador para uniformizar o tom e suavizar a textura da pele.",
+        description:
+          "Protocolo renovador para uniformizar o tom e suavizar a textura da pele.",
         priceCents: 9000,
         promoPriceCents: null,
         durationMinutes: 40,
@@ -144,7 +203,8 @@ export const DEFAULT_CATEGORIES = [
       {
         id: "svc-clareamento-intimo",
         name: "Clareamento Íntimo",
-        description: "Ativos seguros e individuais para luminosidade e cuidado da região.",
+        description:
+          "Ativos seguros e individuais para luminosidade e cuidado da região.",
         priceCents: 13000,
         promoPriceCents: null,
         durationMinutes: 50,
@@ -154,7 +214,8 @@ export const DEFAULT_CATEGORIES = [
       {
         id: "svc-foliculite",
         name: "Tratamento para Foliculite",
-        description: "Acalma a pele, desobstrui os poros e ajuda a prevenir pelos encravados.",
+        description:
+          "Acalma a pele, desobstrui os poros e ajuda a prevenir pelos encravados.",
         priceCents: 8500,
         promoPriceCents: null,
         durationMinutes: 40,
@@ -200,7 +261,8 @@ export const DEFAULT_CATEGORIES = [
       {
         id: "svc-blend-pos",
         name: "Blend Calmante Pós-Epilação",
-        description: "Ajuda a acalmar, hidratar e prevenir irritações no dia a dia.",
+        description:
+          "Ajuda a acalmar, hidratar e prevenir irritações no dia a dia.",
         priceCents: 4500,
         promoPriceCents: null,
         durationMinutes: 10,
@@ -222,7 +284,11 @@ export async function getPublicSiteData() {
         include: {
           services: {
             where: { active: true },
-            orderBy: [{ featured: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
+            orderBy: [
+              { featured: "desc" },
+              { sortOrder: "asc" },
+              { name: "asc" },
+            ],
           },
         },
       }),
@@ -236,14 +302,12 @@ export async function getPublicSiteData() {
       }),
     ]);
 
-
-
     return {
       dbConnected: true,
       settings: settings ?? DEFAULT_SETTINGS,
       hours: hours.length > 0 ? hours : DEFAULT_HOURS,
       categories,
-      reviews: reviews.length > 0 ? reviews : DEFAULT_REVIEWS,
+      reviews,
       courses,
     };
   } catch {

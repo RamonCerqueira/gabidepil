@@ -1,12 +1,17 @@
 "use client";
 
+import { studioDay } from "@/lib/calendar";
 import { useEffect, useState } from "react";
 import { Loader2, Plus, Trash2 } from "lucide-react";
-import { formatCurrency, formatDateBR, PAYMENT_METHOD_LABELS_PT } from "@/lib/format";
+import {
+  formatCurrency,
+  formatDateBR,
+  PAYMENT_METHOD_LABELS_PT,
+} from "@/lib/format";
 
 interface Entry {
   id: string;
-  type: string;
+  type: "INCOME" | "EXPENSE";
   description: string;
   amountCents: number;
   paymentMethod: string;
@@ -36,7 +41,8 @@ export function FinanceTab({ onToast }: { onToast: (msg: string) => void }) {
   const [description, setDescription] = useState("");
   const [amount, setAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("PIX_MANUAL");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [editId, edit] = useState("");
+  const [date, setDate] = useState(() => studioDay());
 
   async function load() {
     setLoading(true);
@@ -59,15 +65,20 @@ export function FinanceTab({ onToast }: { onToast: (msg: string) => void }) {
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
     const amountCents = Math.round(Number(amount.replace(",", ".")) * 100);
-    if (!description.trim() || !Number.isFinite(amountCents) || amountCents <= 0) {
+    if (
+      !description.trim() ||
+      !Number.isFinite(amountCents) ||
+      amountCents <= 0
+    ) {
       onToast("Informe descrição e valor válidos.");
       return;
     }
 
     const res = await fetch("/api/admin/finance", {
-      method: "POST",
+      method: editId ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        id: editId,
         type,
         description: description.trim(),
         amountCents,
@@ -77,6 +88,7 @@ export function FinanceTab({ onToast }: { onToast: (msg: string) => void }) {
     });
 
     if (res.ok) {
+      edit("");
       setDescription("");
       setAmount("");
       onToast("Lançamento registrado!");
@@ -85,7 +97,10 @@ export function FinanceTab({ onToast }: { onToast: (msg: string) => void }) {
   }
 
   async function handleDelete(id: string) {
-    const res = await fetch(`/api/admin/finance?id=${id}`, { method: "DELETE" });
+    if (!confirm("Excluir este lançamento?")) return;
+    const res = await fetch(`/api/admin/finance?id=${id}`, {
+      method: "DELETE",
+    });
     if (res.ok) {
       onToast("Lançamento removido.");
       load();
@@ -122,8 +137,25 @@ export function FinanceTab({ onToast }: { onToast: (msg: string) => void }) {
       </div>
 
       <div className="grid lg:grid-cols-3 gap-6">
-        <form onSubmit={handleAdd} className="soft-card rounded-2xl p-5 space-y-3 h-fit">
-          <h2 className="font-display text-2xl text-espresso">Novo lançamento</h2>
+        <form
+          onSubmit={handleAdd}
+          className="soft-card rounded-2xl p-5 space-y-3 h-fit"
+        >
+          <h2 className="font-display text-2xl text-espresso">
+            {editId ? "Editar lançamento" : "Novo lançamento"}
+          </h2>
+          {editId && (
+            <button
+              type="button"
+              onClick={() => {
+                edit("");
+                setDescription("");
+                setAmount("");
+              }}
+            >
+              Cancelar edição
+            </button>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
@@ -186,12 +218,14 @@ export function FinanceTab({ onToast }: { onToast: (msg: string) => void }) {
             className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-espresso text-white py-2.5 text-sm font-semibold"
           >
             <Plus className="w-4 h-4" />
-            Registrar
+            {editId ? "Salvar alterações" : "Registrar"}
           </button>
         </form>
 
         <div className="lg:col-span-2 space-y-3">
-          <h2 className="font-display text-2xl text-espresso">Lançamentos manuais</h2>
+          <h2 className="font-display text-2xl text-espresso">
+            Lançamentos manuais
+          </h2>
           {loading ? (
             <div className="py-10 flex items-center justify-center gap-2 text-sm text-muted">
               <Loader2 className="w-4 h-4 animate-spin text-rose" />
@@ -208,22 +242,44 @@ export function FinanceTab({ onToast }: { onToast: (msg: string) => void }) {
                 className="soft-card rounded-2xl px-4 py-3 flex items-center justify-between gap-3 text-sm"
               >
                 <div>
-                  <p className="font-semibold text-espresso">{entry.description}</p>
+                  <p className="font-semibold text-espresso">
+                    {entry.description}
+                  </p>
                   <p className="text-xs text-muted">
                     {formatDateBR(entry.date)} ·{" "}
-                    {PAYMENT_METHOD_LABELS_PT[entry.paymentMethod] || entry.paymentMethod}
+                    {PAYMENT_METHOD_LABELS_PT[entry.paymentMethod] ||
+                      entry.paymentMethod}
                   </p>
                 </div>
                 <div className="flex items-center gap-3">
                   <span
                     className={`font-bold ${
-                      entry.type === "INCOME" ? "text-emerald-700" : "text-rose-dark"
+                      entry.type === "INCOME"
+                        ? "text-emerald-700"
+                        : "text-rose-dark"
                     }`}
                   >
                     {entry.type === "INCOME" ? "+" : "-"}
                     {formatCurrency(entry.amountCents)}
                   </span>
                   <button
+                    type="button"
+                    onClick={() => {
+                      edit(entry.id);
+                      setDescription(entry.description);
+                      setAmount((entry.amountCents / 100).toFixed(2));
+                      setType(entry.type);
+                      setDate(entry.date);
+                      setPaymentMethod(entry.paymentMethod);
+                      document
+                        .querySelector(".studio-admin main form")
+                        ?.scrollIntoView({ block: "center" });
+                    }}
+                  >
+                    Editar
+                  </button>
+                  <button
+                    aria-label="Excluir lançamento"
                     type="button"
                     onClick={() => handleDelete(entry.id)}
                     className="text-muted hover:text-red-600 p-1"

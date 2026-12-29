@@ -10,5 +10,10 @@ export default async function AdminPage() {
     redirect("/admin/login");
   }
 
-  return <AdminDashboard userName={session.name} />;
+  return (
+    <AdminDashboard
+      userName={session.name}
+      isAdmin={session.role === "ADMIN"}
+    />
+  );
 }

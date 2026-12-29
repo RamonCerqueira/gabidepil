@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { withAdminRls } from "@/lib/prisma";
 
 import { lockSchedule } from "@/lib/availability";
@@ -22,7 +22,7 @@ const createSchema = z.object({
 });
 
 export async function GET() {
-  const session = await requireAdmin();
+  const session = await getSession();
   if (!session)
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
 
@@ -33,7 +33,7 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await requireAdmin();
+  const session = await getSession();
   if (!session)
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
 
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const session = await requireAdmin();
+  const session = await getSession();
   if (!session)
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
 

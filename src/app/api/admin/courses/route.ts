@@ -17,7 +17,8 @@ const updateCourseSchema = z.object({
 
 export async function GET() {
   const session = await requireAdmin();
-  if (!session) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  if (!session)
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
 
   const [courses, leads] = await withAdminRls((tx) =>
     Promise.all([
@@ -25,9 +26,8 @@ export async function GET() {
       tx.courseLead.findMany({
         include: { course: { select: { title: true } } },
         orderBy: { createdAt: "desc" },
-        take: 100,
       }),
-    ])
+    ]),
   );
 
   return NextResponse.json({ courses, leads });
@@ -35,15 +35,36 @@ export async function GET() {
 
 export async function PATCH(req: NextRequest) {
   const session = await requireAdmin();
-  if (!session) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  if (!session)
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
 
   const body = await req.json();
   const parsed = updateCourseSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ error: "Dados do curso inválidos." }, { status: 400 });
+    return NextResponse.json(
+      { error: "Dados do curso inválidos." },
+      { status: 400 },
+    );
   }
 
   const { id, ...data } = parsed.data;
-  const course = await withAdminRls((tx) => tx.course.update({ where: { id }, data }));
+  const course = await withAdminRls((tx) =>
+    tx.course.update({ where: { id }, data }),
+  );
   return NextResponse.json({ course });
+}
+
+export async function POST(req: NextRequest) {
+  if (!(await requireAdmin()))
+    return NextResponse.json({ error: "Acesso restrito." }, { status: 403 });
+  const parsed = updateCourseSchema
+    .omit({ id: true })
+    .required({ title: true, description: true })
+    .safeParse(await req.json());
+  if (!parsed.success)
+    return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });
+  const course = await withAdminRls((tx) =>
+    tx.course.create({ data: parsed.data }),
+  );
+  return NextResponse.json({ course }, { status: 201 });
 }

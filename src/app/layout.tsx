@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Cormorant_Garamond, Manrope } from "next/font/google";
 import "./globals.css";
+import "./studio.css";
 import { PwaRegister } from "@/components/PwaRegister";
 
 const cormorant = Cormorant_Garamond({

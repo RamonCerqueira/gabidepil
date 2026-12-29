@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { requireAdmin } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { withAdminRls } from "@/lib/prisma";
 
 import { schedule, lockSchedule } from "@/lib/availability";
@@ -25,7 +25,7 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  const session = await requireAdmin();
+  const session = await getSession();
   if (!session)
     return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
 
@@ -37,10 +37,17 @@ export async function PATCH(
   }
 
   const appointment = await withAdminRls(async (tx) => {
-    await lockSchedule(tx);
-    const current = await tx.appointment.findUniqueOrThrow({ where: { id } });
     const data = parsed.data;
     const moving = data.date !== undefined || data.startTime !== undefined;
+    if (!moving && !data.status) {
+      return tx.appointment.update({
+        where: { id },
+        data,
+        include: { client: { select: { name: true, phone: true } }, services: true },
+      });
+    }
+    await lockSchedule(tx);
+    const current = await tx.appointment.findUniqueOrThrow({ where: { id } });
     const restoring =
       ["NO_SHOW", "CANCELLED"].includes(current.status) &&
       data.status &&
@@ -66,7 +73,10 @@ export async function PATCH(
     return tx.appointment.update({
       where: { id },
       data: { ...data, endTime },
-      include: { client: true, services: true },
+      include: {
+        client: { select: { name: true, phone: true } },
+        services: true,
+      },
     });
   });
   if (!appointment)

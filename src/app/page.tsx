@@ -19,54 +19,24 @@ import { getPublicSiteData } from "@/lib/site-data";
 
 export const dynamic = "force-dynamic";
 
-const TREATMENTS = [
-  {
-    index: "01",
-    title: "Epilação Método Espanhol",
-    tag: "Cera elástica",
-    desc: "Aplicação em temperatura confortável para uma remoção suave, rápida e acabamento uniforme.",
-    href: "#agendamento",
-  },
-  {
-    index: "02",
-    title: "Clareamento de Rosto",
-    tag: "Facial",
-    desc: "Protocolo personalizado para devolver viço, luminosidade e uniformidade ao tom da pele.",
-    href: "#clareamento",
-  },
-  {
-    index: "03",
-    title: "Clareamento de Axilas",
-    tag: "Corporal",
-    desc: "Ativos seguros focados em renovar a textura e suavizar manchas com cuidado contínuo.",
-    href: "#clareamento",
-  },
-  {
-    index: "04",
-    title: "Foliculite & Blends Naturais",
-    tag: "Pós-epilação",
-    desc: "Tratamentos e blends para acalmar a pele, prevenir pelos encravados e prolongar a maciez.",
-    href: "#agendamento",
-  },
-];
-
+import { getEditorial } from "@/lib/editorial-server";
 export default async function HomePage() {
-  const { dbConnected, settings, hours, categories, reviews, courses } = await getPublicSiteData();
+  const { dbConnected, settings, hours, categories, reviews, courses } =
+    await getPublicSiteData();
 
+  const { copy, faq, treatments } = await getEditorial();
   const generalWaUrl = buildWhatsAppLink(
     settings.whatsappPhone,
-    "Olá Gabi! Vim pelo site e gostaria de tirar uma dúvida."
+    "Olá Gabi! Vim pelo site e gostaria de tirar uma dúvida.",
   );
 
   const courseWaUrl = buildWhatsAppLink(
     settings.courseWhatsappPhone,
-    "Olá Gabi! Gostaria de informações sobre o Curso Epilação VIP Iniciante."
+    "Olá Gabi! Gostaria de informações sobre os cursos.",
   );
 
-  const mainCourse = courses[0];
-
   return (
-    <div className="min-h-screen bg-white text-espresso">
+    <div className="studio-site min-h-screen bg-white text-espresso">
       <ScrollProgressBar />
 
       {/* Notice minimalista opcional */}
@@ -84,7 +54,10 @@ export default async function HomePage() {
         </div>
       )}
 
-      <LandingHeader studioName={settings.studioName} />
+      <LandingHeader
+        studioName={settings.studioName}
+        hasCourses={courses.length > 0}
+      />
 
       {/* HERO FULL-BLEED ASSIMÉTRICO */}
       <section className="bg-white border-b border-line">
@@ -93,7 +66,7 @@ export default async function HomePage() {
           <div className="lg:col-span-5 px-6 md:px-10 lg:px-14 py-14 lg:py-20 flex flex-col justify-between gap-12">
             <div className="space-y-7 my-auto">
               <p className="text-[11px] font-medium uppercase tracking-[0.26em] text-muted">
-                Salvador · Massaranduba
+                {copy.location}
               </p>
 
               <h1 className="font-display text-[clamp(3.1rem,5.4vw,5.1rem)] font-normal leading-[0.98] tracking-[-0.025em] text-espresso">
@@ -125,7 +98,7 @@ export default async function HomePage() {
             <div className="grid grid-cols-3 gap-4 pt-6 border-t border-line">
               <div>
                 <p className="text-lg sm:text-xl font-semibold tracking-[-0.02em] tabular-nums text-espresso">
-                  +6.000
+                  {copy.visits}
                 </p>
                 <p className="text-[10px] uppercase tracking-[0.16em] text-muted mt-0.5">
                   Atendimentos
@@ -133,7 +106,7 @@ export default async function HomePage() {
               </div>
               <div>
                 <p className="text-lg sm:text-xl font-semibold tracking-[-0.02em] tabular-nums text-espresso">
-                  5,0 ★
+                  {copy.stars}
                 </p>
                 <p className="text-[10px] uppercase tracking-[0.16em] text-muted mt-0.5">
                   Google
@@ -141,7 +114,7 @@ export default async function HomePage() {
               </div>
               <div>
                 <p className="text-lg sm:text-xl font-semibold tracking-[-0.02em] text-espresso">
-                  VIP
+                  {copy.tier}
                 </p>
                 <p className="text-[10px] uppercase tracking-[0.16em] text-muted mt-0.5">
                   Individualizado
@@ -153,7 +126,7 @@ export default async function HomePage() {
           {/* Fotografia Full-Bleed Limpa */}
           <div className="lg:col-span-7 relative min-h-[420px] lg:min-h-full bg-cream overflow-hidden">
             <img
-              src="/images/hero-editorial.jpeg"
+              src={copy.heroPhoto}
               alt="Gabi Depil — especialista em epilação e clareamento em Salvador"
               className="absolute inset-0 w-full h-full object-cover object-center"
             />
@@ -162,7 +135,10 @@ export default async function HomePage() {
       </section>
 
       {/* ÍNDICE DE TRATAMENTOS (GRID ARQUITETURAL) */}
-      <section id="tratamentos" className="py-24 lg:py-32 px-6 md:px-10 lg:px-14 bg-white">
+      <section
+        id="tratamentos"
+        className="py-24 lg:py-32 px-6 md:px-10 lg:px-14 bg-white"
+      >
         <div className="max-w-[1440px] mx-auto space-y-14">
           <Reveal className="grid lg:grid-cols-12 gap-6 items-end">
             <div className="lg:col-span-7 space-y-3">
@@ -170,26 +146,25 @@ export default async function HomePage() {
                 Protocolos
               </p>
               <h2 className="text-[clamp(2rem,3.6vw,3.1rem)] font-medium tracking-[-0.03em] leading-[1.06] text-espresso">
-                Tratamentos pensados para conforto, higiene e resultado.
+                {copy.treatmentsTitle}
               </h2>
             </div>
             <div className="lg:col-span-5 lg:text-right">
               <p className="text-sm text-espresso-soft leading-relaxed max-w-md lg:ml-auto">
-                Cada sessão segue biossegurança rigorosa e finalização calmante adequada ao seu
-                tipo de pele.
+                {copy.treatmentsText}
               </p>
             </div>
           </Reveal>
 
           <div className="border-t border-line">
-            {TREATMENTS.map((item, idx) => (
-              <Reveal key={item.index} delay={idx * 60}>
+            {treatments.map((item, idx) => (
+              <Reveal key={String(idx + 1).padStart(2, "0")} delay={idx * 60}>
                 <a
                   href={item.href}
                   className="group border-b border-line py-8 md:py-10 grid md:grid-cols-12 gap-4 md:gap-8 items-center transition-colors hover:bg-ivory/70 md:px-4 md:-mx-4"
                 >
                   <span className="md:col-span-1 text-xs font-medium text-muted tabular-nums">
-                    {item.index}
+                    {String(idx + 1).padStart(2, "0")}
                   </span>
                   <h3 className="md:col-span-4 font-display text-3xl sm:text-4xl font-normal text-espresso group-hover:text-rose transition-colors">
                     {item.title}
@@ -210,11 +185,11 @@ export default async function HomePage() {
 
       {/* PARALLAX SÓBRIO */}
       <ParallaxBand
-        imageSrc="/images/method-wax.jpg"
+        imageSrc={copy.methodPhoto}
         imageAlt="Cera elástica morna do Método Espanhol"
-        eyebrow="Método Espanhol"
-        title="Menos desconforto, acabamento duradouro."
-        subtitle="Temperatura confortável, cera de alta aderência ao pelo e cuidado pós-epilação real."
+        eyebrow={copy.bandLabel}
+        title={copy.bandTitle}
+        subtitle={copy.bandText}
         ctaLabel="Agendar sessão"
         ctaHref="#agendamento"
       />
@@ -231,12 +206,11 @@ export default async function HomePage() {
                 Clareamento
               </p>
               <h2 className="text-[clamp(2rem,3.6vw,3.1rem)] font-medium tracking-[-0.03em] leading-[1.06] text-espresso">
-                Protocolos para rosto e axilas.
+                {copy.careTitle}
               </h2>
             </div>
             <p className="text-sm text-espresso-soft leading-relaxed max-w-md">
-              Foco em uniformização do tom, luminosidade e textura mais lisa — sempre ajustado ao
-              fototipo e à sensibilidade de cada pele.
+              {copy.careText}
             </p>
           </Reveal>
 
@@ -244,7 +218,7 @@ export default async function HomePage() {
             <Reveal className="group space-y-5">
               <div className="aspect-[4/3] bg-cream overflow-hidden">
                 <img
-                  src="/images/hero-editorial1.jpg"
+                  src={copy.facePhoto}
                   alt="Clareamento facial — protocolo para rosto"
                   className="img-zoom w-full h-full object-cover object-[50%_20%]"
                 />
@@ -254,10 +228,11 @@ export default async function HomePage() {
                   <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted">
                     01 · Facial
                   </p>
-                  <h3 className="font-display text-3xl text-espresso">Clareamento de Rosto</h3>
+                  <h3 className="font-display text-3xl text-espresso">
+                    {copy.faceTitle}
+                  </h3>
                   <p className="text-sm text-espresso-soft leading-relaxed max-w-md">
-                    Renovação suave para reduzir o aspecto opaco, melhorar o viço e uniformizar a
-                    pele do rosto.
+                    {copy.faceText}
                   </p>
                 </div>
                 <a
@@ -273,7 +248,7 @@ export default async function HomePage() {
             <Reveal delay={100} className="group space-y-5">
               <div className="aspect-[4/3] bg-cream overflow-hidden">
                 <img
-                  src="/images/smooth-legs-bg.jpg"
+                  src={copy.bodyPhoto}
                   alt="Clareamento corporal — protocolo para axilas"
                   className="img-zoom w-full h-full object-cover object-center"
                 />
@@ -283,10 +258,11 @@ export default async function HomePage() {
                   <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted">
                     02 · Corporal
                   </p>
-                  <h3 className="font-display text-3xl text-espresso">Clareamento de Axilas</h3>
+                  <h3 className="font-display text-3xl text-espresso">
+                    {copy.bodyTitle}
+                  </h3>
                   <p className="text-sm text-espresso-soft leading-relaxed max-w-md">
-                    Tratamento contínuo para amenizar o escurecimento e deixar a região macia e
-                    uniforme.
+                    {copy.bodyText}
                   </p>
                 </div>
                 <a
@@ -307,7 +283,7 @@ export default async function HomePage() {
         <div className="max-w-[1440px] mx-auto grid lg:grid-cols-12">
           <div className="lg:col-span-7 relative min-h-[360px] lg:min-h-[540px] bg-cream overflow-hidden">
             <img
-              src="/images/studio-atmosphere.jpg"
+              src={copy.studioPhoto}
               alt="Ambiente do estúdio Gabi Depil em Massaranduba, Salvador"
               className="absolute inset-0 w-full h-full object-cover object-center"
             />
@@ -319,16 +295,17 @@ export default async function HomePage() {
                 O Estúdio
               </p>
               <h2 className="text-[clamp(2rem,3.2vw,2.75rem)] font-medium tracking-[-0.03em] leading-[1.08] text-espresso">
-                Um ambiente calmo, privativo e pontual em Massaranduba.
+                {copy.studioTitle}
               </h2>
               <p className="text-sm text-espresso-soft leading-relaxed">
-                Cada atendimento acontece com hora marcada em espaço reservado, preparado com
-                rigor de higiene para que você fique totalmente à vontade do início ao fim.
+                {copy.studioText}
               </p>
             </div>
 
             <div className="border-t border-line pt-6 space-y-2 text-sm">
-              <p className="font-medium text-espresso">{settings.addressLine}</p>
+              <p className="font-medium text-espresso">
+                {settings.addressLine}
+              </p>
               <p className="text-muted">
                 {settings.cityState} · CEP {settings.zipCode}
               </p>
@@ -349,18 +326,21 @@ export default async function HomePage() {
       <section id="agendamento" className="booking-section">
         <div className="max-w-5xl mx-auto">
           <BookingWidget
+            key={dbConnected ? "online" : "offline"}
             categories={categories}
             whatsappPhone={settings.whatsappPhone}
             address={settings.addressLine + " · " + settings.cityState}
+            studioName={settings.studioName}
             online={dbConnected}
           />
         </div>
       </section>
 
       {/* CURSO EPILAÇÃO VIP (DARK EDITORIAL) */}
-      {mainCourse && (
+      {courses.map((mainCourse, courseIndex) => (
         <section
-          id="cursos"
+          key={mainCourse.id}
+          id={courseIndex === 0 ? "cursos" : "curso-" + mainCourse.id}
           className="py-24 lg:py-32 px-6 md:px-10 lg:px-14 bg-espresso-deep text-white"
         >
           <div className="max-w-[1440px] mx-auto grid lg:grid-cols-12 gap-14 lg:gap-16 items-start">
@@ -373,8 +353,15 @@ export default async function HomePage() {
                 <h2 className="font-display text-4xl sm:text-5xl lg:text-6xl font-normal leading-[1.02] text-white">
                   {mainCourse.title}
                 </h2>
+                {mainCourse.nextDate && (
+                  <p className="text-gold">
+                    Próxima turma · {mainCourse.nextDate}
+                  </p>
+                )}
                 {mainCourse.subtitle && (
-                  <p className="text-base text-white/65">{mainCourse.subtitle}</p>
+                  <p className="text-base text-white/65">
+                    {mainCourse.subtitle}
+                  </p>
                 )}
               </div>
 
@@ -418,88 +405,105 @@ export default async function HomePage() {
               </div>
             </Reveal>
 
-            <Reveal delay={100} className="lg:col-span-5 bg-white text-espresso p-8 sm:p-10 space-y-6">
+            <Reveal
+              delay={100}
+              className="lg:col-span-5 bg-white text-espresso p-8 sm:p-10 space-y-6"
+            >
               <div className="space-y-1.5">
                 <p className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted">
                   Lista de interesse
                 </p>
-                <h3 className="font-display text-3xl text-espresso">Receber datas e valores</h3>
+                <h3 className="font-display text-3xl text-espresso">
+                  Receber datas e valores
+                </h3>
                 <p className="text-xs text-muted leading-relaxed">
                   Deixe seu contato para receber informações da próxima turma.
                 </p>
               </div>
               <CourseLeadForm
-                courseId={mainCourse.id === "default-course" ? undefined : mainCourse.id}
+                courseId={
+                  mainCourse.id === "default-course" ? undefined : mainCourse.id
+                }
                 courseTitle={mainCourse.title}
                 courseWhatsappPhone={settings.courseWhatsappPhone}
               />
             </Reveal>
           </div>
         </section>
-      )}
+      ))}
 
       {/* AVALIAÇÕES — FUNDO DE PERNAS LISAS + GRID EDITORIAL SEM CAIXAS */}
-      <section
-        id="avaliacoes"
-        className="relative overflow-hidden py-24 lg:py-32 px-6 md:px-10 lg:px-14 bg-white border-b border-line"
-      >
-        <img
-          src="/images/smooth-legs-bg.jpg"
-          alt="Pernas lisas após epilação"
-          aria-hidden="true"
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-[0.22] pointer-events-none"
-        />
+      {reviews.length > 0 && (
+        <section
+          id="avaliacoes"
+          className="relative overflow-hidden py-24 lg:py-32 px-6 md:px-10 lg:px-14 bg-white border-b border-line"
+        >
+          <img
+            src={copy.reviewsPhoto}
+            alt="Pernas lisas após epilação"
+            aria-hidden="true"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-[0.22] pointer-events-none"
+          />
 
-        <div className="relative z-10 max-w-[1440px] mx-auto space-y-14">
-          <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-            <div className="space-y-3">
-              <p className="text-[11px] font-medium uppercase tracking-[0.26em] text-muted">
-                Histórias reais
-              </p>
-              <h2 className="text-[clamp(2rem,3.6vw,3.1rem)] font-medium tracking-[-0.03em] leading-[1.06] text-espresso">
-                Nota 5,0 no Google.
-              </h2>
-            </div>
+          <div className="relative z-10 max-w-[1440px] mx-auto space-y-14">
+            <Reveal className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+              <div className="space-y-3">
+                <p className="text-[11px] font-medium uppercase tracking-[0.26em] text-muted">
+                  Histórias reais
+                </p>
+                <h2 className="text-[clamp(2rem,3.6vw,3.1rem)] font-medium tracking-[-0.03em] leading-[1.06] text-espresso">
+                  {copy.reviewsTitle}
+                </h2>
+              </div>
 
-            <a
-              href={settings.googleReviewUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs font-semibold uppercase tracking-[0.14em] text-espresso underline underline-offset-8 decoration-sand hover:decoration-espresso transition-colors self-start md:self-auto"
-            >
-              Avaliar no Google ↗
-            </a>
-          </Reveal>
-
-          <div className="grid md:grid-cols-3 border-t border-line md:divide-x divide-line">
-            {reviews.map((review, idx) => (
-              <Reveal
-                key={review.id}
-                delay={idx * 80}
-                className="py-10 md:px-8 first:md:pl-0 last:md:pr-0 flex flex-col justify-between gap-8 border-b md:border-b-0 border-line last:border-b-0"
+              <a
+                href={settings.googleReviewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-semibold uppercase tracking-[0.14em] text-espresso underline underline-offset-8 decoration-sand hover:decoration-espresso transition-colors self-start md:self-auto"
               >
-                <div className="space-y-5">
-                  <div className="flex gap-1">
-                    {Array.from({ length: review.rating }).map((_, starIdx) => (
-                      <Star key={starIdx} className="w-3.5 h-3.5 fill-espresso text-espresso" />
-                    ))}
-                  </div>
-                  <p className="font-display text-2xl sm:text-[1.7rem] leading-[1.35] text-espresso">
-                    &ldquo;{review.comment}&rdquo;
-                  </p>
-                </div>
+                Avaliar no Google ↗
+              </a>
+            </Reveal>
 
-                <div>
-                  <p className="text-sm font-semibold text-espresso">{review.authorName}</p>
-                  <p className="text-[11px] uppercase tracking-[0.16em] text-muted mt-0.5">
-                    {review.source}
-                  </p>
-                </div>
-              </Reveal>
-            ))}
+            <div className="grid md:grid-cols-3 border-t border-line md:divide-x divide-line">
+              {reviews.map((review, idx) => (
+                <Reveal
+                  key={review.id}
+                  delay={idx * 80}
+                  className="py-10 md:px-8 first:md:pl-0 last:md:pr-0 flex flex-col justify-between gap-8 border-b md:border-b-0 border-line last:border-b-0"
+                >
+                  <div className="space-y-5">
+                    <div className="flex gap-1">
+                      {Array.from({ length: review.rating }).map(
+                        (_, starIdx) => (
+                          <Star
+                            key={starIdx}
+                            className="w-3.5 h-3.5 fill-espresso text-espresso"
+                          />
+                        ),
+                      )}
+                    </div>
+                    <p className="font-display text-2xl sm:text-[1.7rem] leading-[1.35] text-espresso">
+                      &ldquo;{review.comment}&rdquo;
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-sm font-semibold text-espresso">
+                      {review.authorName}
+                    </p>
+                    <p className="text-[11px] uppercase tracking-[0.16em] text-muted mt-0.5">
+                      {review.source}{" "}
+                      {review.dateLabel && " · " + review.dateLabel}
+                    </p>
+                  </div>
+                </Reveal>
+              ))}
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* FAQ */}
       <section className="py-24 lg:py-28 px-6 md:px-10 lg:px-14 bg-white border-b border-line">
@@ -509,7 +513,7 @@ export default async function HomePage() {
               Dúvidas frequentes
             </p>
             <h2 className="text-3xl sm:text-4xl font-medium tracking-[-0.03em] leading-[1.08] text-espresso">
-              Antes da sua sessão.
+              {copy.faqTitle}
             </h2>
             <a
               href={generalWaUrl}
@@ -523,7 +527,7 @@ export default async function HomePage() {
           </Reveal>
 
           <Reveal delay={80} className="lg:col-span-8">
-            <LandingFaq />
+            <LandingFaq items={faq} />
           </Reveal>
         </div>
       </section>
@@ -536,14 +540,16 @@ export default async function HomePage() {
               Contato
             </p>
             <h2 className="text-3xl sm:text-4xl font-medium tracking-[-0.03em] text-espresso">
-              Onde estamos &amp; canais diretos.
+              {copy.contactTitle}
             </h2>
 
             <div className="divide-y divide-line border-t border-b border-line text-sm">
               <div className="py-4 flex items-start gap-4">
                 <MapPin className="w-4 h-4 text-muted shrink-0 mt-1" />
                 <div>
-                  <p className="font-medium text-espresso">{settings.addressLine}</p>
+                  <p className="font-medium text-espresso">
+                    {settings.addressLine}
+                  </p>
                   <p className="text-muted">
                     {settings.cityState} · CEP {settings.zipCode}
                   </p>
@@ -579,13 +585,18 @@ export default async function HomePage() {
               Funcionamento
             </p>
             <h2 className="text-3xl sm:text-4xl font-medium tracking-[-0.03em] text-espresso">
-              Horários de atendimento.
+              {copy.hoursTitle}
             </h2>
 
             <ul className="divide-y divide-line border-t border-b border-line text-sm">
               {hours.map((h) => (
-                <li key={h.dayOfWeek} className="py-3.5 flex items-center justify-between">
-                  <span className="text-espresso-soft">{DAY_NAMES_PT[h.dayOfWeek]}</span>
+                <li
+                  key={h.dayOfWeek}
+                  className="py-3.5 flex items-center justify-between"
+                >
+                  <span className="text-espresso-soft">
+                    {DAY_NAMES_PT[h.dayOfWeek]}
+                  </span>
                   <span
                     className={`font-medium tabular-nums ${
                       h.isOpen ? "text-espresso" : "text-muted/60"
@@ -609,18 +620,32 @@ export default async function HomePage() {
             </p>
 
             <div className="flex flex-wrap gap-7 text-[11px] uppercase tracking-[0.18em]">
-              <a href="#tratamentos" className="hover:text-white transition-colors">
+              <a
+                href="#tratamentos"
+                className="hover:text-white transition-colors"
+              >
                 Tratamentos
               </a>
-              <a href="#clareamento" className="hover:text-white transition-colors">
+              <a
+                href="#clareamento"
+                className="hover:text-white transition-colors"
+              >
                 Clareamento
               </a>
-              <a href="#agendamento" className="hover:text-white transition-colors">
+              <a
+                href="#agendamento"
+                className="hover:text-white transition-colors"
+              >
                 Agendar
               </a>
-              <a href="#cursos" className="hover:text-white transition-colors">
-                Cursos
-              </a>
+              {courses.length > 0 && (
+                <a
+                  href="#cursos"
+                  className="hover:text-white transition-colors"
+                >
+                  Cursos
+                </a>
+              )}
               <a
                 href={settings.instagramUrl}
                 target="_blank"
@@ -634,7 +659,8 @@ export default async function HomePage() {
 
           <div className="pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-white/45">
             <p>
-              © {new Date().getFullYear()} {settings.studioName} · Massaranduba, Salvador - BA
+              © {new Date().getFullYear()} {settings.studioName} ·{" "}
+              {settings.cityState}
             </p>
             <p>Todos os direitos reservados</p>
           </div>

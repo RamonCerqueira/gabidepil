@@ -8,21 +8,43 @@ const schema = z.object({
     z.object({
       dayOfWeek: z.number().int().min(0).max(6),
       isOpen: z.boolean(),
-      openTime: z.string().regex(/^\d{2}:\d{2}$/),
-      closeTime: z.string().regex(/^\d{2}:\d{2}$/),
-      breakStart: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
-      breakEnd: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
-    })
+      openTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+      closeTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+      breakStart: z
+        .string()
+        .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+        .nullable()
+        .optional(),
+      breakEnd: z
+        .string()
+        .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+        .nullable()
+        .optional(),
+    }),
   ),
 });
 
 export async function PUT(req: NextRequest) {
   const session = await requireAdmin();
-  if (!session) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
+  if (!session)
+    return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
 
   const body = await req.json();
   const parsed = schema.safeParse(body);
-  if (!parsed.success) {
+  if (
+    !parsed.success ||
+    parsed.data.hours.some(
+      (h) =>
+        h.isOpen &&
+        (h.openTime >= h.closeTime ||
+          !!h.breakStart !== !!h.breakEnd ||
+          (h.breakStart &&
+            h.breakEnd &&
+            (h.breakStart < h.openTime ||
+              h.breakStart >= h.breakEnd ||
+              h.breakEnd > h.closeTime))),
+    )
+  ) {
     return NextResponse.json({ error: "Horários inválidos." }, { status: 400 });
   }
 
@@ -47,7 +69,7 @@ export async function PUT(req: NextRequest) {
             breakStart: h.breakStart || null,
             breakEnd: h.breakEnd || null,
           },
-        })
+        }),
       );
     }
     return out;

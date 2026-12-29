@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "test": "tsx --test tests/calendar.test.ts",
+    "test": "tsx --test tests/calendar.test.ts tests/editorial.test.ts",
+    "db:content": "prisma db execute --file prisma/site-content.sql --schema prisma/schema.prisma",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

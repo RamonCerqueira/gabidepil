@@ -53,6 +53,13 @@ model User {
   @@map("users")
 }
 
+model SiteContent {
+  id String @id @default("default")
+  content Json
+  updatedAt DateTime @updatedAt
+  @@map("site_content")
+}
+
 model StudioSettings {
   id                   String   @id @default("default")
   studioName           String   @default("Gabi Depil")

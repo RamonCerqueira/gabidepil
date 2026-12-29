@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { Loader2, MessageCircle, Save, Search } from "lucide-react";
-import { buildWhatsAppLink, formatCurrency, formatDateBR, formatPhoneDisplay } from "@/lib/format";
+import {
+  buildWhatsAppLink,
+  formatCurrency,
+  formatDateBR,
+  formatPhoneDisplay,
+} from "@/lib/format";
 
 interface ClientRow {
   id: string;
@@ -55,26 +60,26 @@ export function ClientsTab({ onToast }: { onToast: (msg: string) => void }) {
     if (!editing) return;
     setSaving(true);
     try {
-      const res = await fetch(`/api/admin/clients/${editing.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          email: email.trim() || null,
-          birthDate: birthDate || null,
-          privateNotes: notes.trim() || null,
-        }),
-      });
+      const res = await fetch(
+        editing.id ? `/api/admin/clients/${editing.id}` : "/api/admin/clients",
+        {
+          method: editing.id ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: editing.name,
+            phone: editing.phone,
+            email: email.trim() || null,
+            birthDate: birthDate || null,
+            privateNotes: notes.trim() || null,
+          }),
+        },
+      );
       if (res.ok) {
-        setClients((prev) =>
-          prev.map((c) =>
-            c.id === editing.id
-              ? { ...c, email: email.trim() || null, birthDate: birthDate || null, privateNotes: notes.trim() || null }
-              : c
-          )
-        );
+        setQuery("");
+        await load();
         setEditing(null);
         onToast("Ficha da cliente atualizada!");
-      }
+      } else onToast((await res.json()).error || "Erro ao salvar.");
     } finally {
       setSaving(false);
     }
@@ -83,7 +88,25 @@ export function ClientsTab({ onToast }: { onToast: (msg: string) => void }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h2 className="font-display text-2xl text-espresso">Clientes (CRM)</h2>
+        <h2 className="font-display text-2xl text-espresso">Clientes</h2>
+        <button
+          className="studio-action"
+          onClick={() =>
+            startEdit({
+              id: "",
+              name: "",
+              phone: "",
+              email: null,
+              birthDate: null,
+              privateNotes: null,
+              appointmentCount: 0,
+              totalSpentCents: 0,
+              lastVisit: null,
+            })
+          }
+        >
+          Nova cliente
+        </button>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -111,9 +134,14 @@ export function ClientsTab({ onToast }: { onToast: (msg: string) => void }) {
       </div>
 
       {editing && (
-        <form onSubmit={handleSave} className="soft-card rounded-2xl p-5 space-y-3 border-rose/40">
+        <form
+          onSubmit={handleSave}
+          className="soft-card rounded-2xl p-5 space-y-3 border-rose/40"
+        >
           <div className="flex items-center justify-between">
-            <p className="font-semibold text-espresso">Editar ficha: {editing.name}</p>
+            <p className="font-semibold text-espresso">
+              {editing.id ? "Editar ficha" : "Nova ficha"}
+            </p>
             <button
               type="button"
               onClick={() => setEditing(null)}
@@ -123,7 +151,32 @@ export function ClientsTab({ onToast }: { onToast: (msg: string) => void }) {
             </button>
           </div>
           <div className="grid sm:grid-cols-2 gap-3">
+            <label>
+              Nome
+              <input
+                className="studio-field"
+                value={editing.name}
+                required
+                minLength={2}
+                onChange={(e) =>
+                  setEditing({ ...editing, name: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              Telefone com DDD
+              <input
+                className="studio-field"
+                type="tel"
+                required
+                value={editing.phone}
+                onChange={(e) =>
+                  setEditing({ ...editing, phone: e.target.value })
+                }
+              />
+            </label>
             <input
+              aria-label="E-mail"
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -131,6 +184,7 @@ export function ClientsTab({ onToast }: { onToast: (msg: string) => void }) {
               className="rounded-xl border border-line bg-white px-3 py-2 text-sm"
             />
             <input
+              aria-label="Data de nascimento"
               type="date"
               value={birthDate}
               onChange={(e) => setBirthDate(e.target.value)}
@@ -149,7 +203,11 @@ export function ClientsTab({ onToast }: { onToast: (msg: string) => void }) {
             disabled={saving}
             className="inline-flex items-center gap-1.5 rounded-full bg-rose text-white px-5 py-2 text-xs font-semibold"
           >
-            {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+            {saving ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <Save className="w-3.5 h-3.5" />
+            )}
             Salvar ficha
           </button>
         </form>
@@ -162,21 +220,24 @@ export function ClientsTab({ onToast }: { onToast: (msg: string) => void }) {
         </div>
       ) : clients.length === 0 ? (
         <div className="soft-card rounded-2xl p-8 text-center text-sm text-muted">
-          Nenhuma cliente encontrada ainda. Elas são cadastradas automaticamente ao agendar.
+          Nenhuma cliente encontrada ainda. Elas são cadastradas automaticamente
+          ao agendar.
         </div>
       ) : (
         <div className="grid md:grid-cols-2 gap-3.5">
           {clients.map((c) => {
             const waUrl = buildWhatsAppLink(
               c.phone,
-              `Oi ${c.name}! 💕 Tudo bem? Passando para saber se você já quer garantir seu próximo horário na Gabi Depil!`
+              `Oi ${c.name}! 💕 Tudo bem? Passando para saber se você já quer garantir seu próximo horário na Gabi Depil!`,
             );
             return (
               <div key={c.id} className="soft-card rounded-2xl p-4 space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <p className="font-semibold text-espresso">{c.name}</p>
-                    <p className="text-xs text-muted">{formatPhoneDisplay(c.phone)}</p>
+                    <p className="text-xs text-muted">
+                      {formatPhoneDisplay(c.phone)}
+                    </p>
                   </div>
                   <span className="text-xs font-bold text-gold-dark">
                     {formatCurrency(c.totalSpentCents)}
