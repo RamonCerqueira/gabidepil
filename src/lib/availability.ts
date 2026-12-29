@@ -1,101 +1,50 @@
+import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
-import { minutesToTime, timeToMinutes } from "./format";
+import { addDays, daySchedule } from "./calendar";
 
-export interface TimeSlot {
-  startTime: string;
-  endTime: string;
-  available: boolean;
+export async function lockSchedule(tx: Prisma.TransactionClient) {
+  // One studio, one bookable resource. Hold only through the availability check and write.
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(714429)`;
 }
 
-export async function getAvailableSlots(params: {
-  date: string; // YYYY-MM-DD
-  durationMinutes: number;
-}): Promise<{ isOpen: boolean; reason?: string; slots: TimeSlot[] }> {
-  const { date, durationMinutes } = params;
-  const parsed = new Date(`${date}T12:00:00-03:00`);
-  if (Number.isNaN(parsed.getTime())) {
-    return { isOpen: false, reason: "Data inválida.", slots: [] };
-  }
-
-  const dayOfWeek = parsed.getDay();
-
-  const [settings, businessHour, blockedSlots, appointments] = await Promise.all([
-    prisma.studioSettings.findUnique({ where: { id: "default" } }),
-    prisma.businessHour.findUnique({ where: { dayOfWeek } }),
-    prisma.blockedSlot.findMany({ where: { date } }),
-    prisma.appointment.findMany({
+export async function schedule(
+  date: string,
+  duration: number,
+  count = 1,
+  db: Prisma.TransactionClient = prisma,
+  excludeId?: string,
+) {
+  const range = { gte: date, lte: addDays(date, count - 1) };
+  const [rules, hours, blocks, bookings] = await Promise.all([
+    db.studioSettings.findUnique({ where: { id: "default" } }),
+    db.businessHour.findMany(),
+    db.blockedSlot.findMany({ where: { date: range } }),
+    db.appointment.findMany({
       where: {
-        date,
+        date: range,
+        id: excludeId ? { not: excludeId } : undefined,
         status: { in: ["PENDING", "CONFIRMED", "COMPLETED"] },
       },
-      select: { startTime: true, endTime: true },
+      select: { date: true, startTime: true, endTime: true },
     }),
   ]);
-
-  if (!businessHour || !businessHour.isOpen) {
-    return { isOpen: false, reason: "Estúdio fechado neste dia.", slots: [] };
-  }
-
-  if (blockedSlots.some((b) => b.allDay)) {
-    const reason = blockedSlots.find((b) => b.allDay)?.reason || "Dia bloqueado na agenda.";
-    return { isOpen: false, reason, slots: [] };
-  }
-
-  const slotInterval = settings?.slotIntervalMinutes ?? 30;
-  const bufferMinutes = settings?.bufferMinutes ?? 10;
-  const minAdvanceHours = settings?.minAdvanceHours ?? 2;
-
-  const openMin = timeToMinutes(businessHour.openTime);
-  const closeMin = timeToMinutes(businessHour.closeTime);
-  const breakStartMin = businessHour.breakStart ? timeToMinutes(businessHour.breakStart) : null;
-  const breakEndMin = businessHour.breakEnd ? timeToMinutes(businessHour.breakEnd) : null;
-
-  const occupiedRanges = [
-    ...appointments.map((a) => ({
-      start: timeToMinutes(a.startTime),
-      end: timeToMinutes(a.endTime) + bufferMinutes,
-    })),
-    ...blockedSlots
-      .filter((b) => !b.allDay && b.startTime && b.endTime)
-      .map((b) => ({
-        start: timeToMinutes(b.startTime!),
-        end: timeToMinutes(b.endTime!),
-      })),
-  ];
-
-  // Horário atual em Salvador (America/Bahia, UTC-3)
-  const now = new Date();
-  const minAllowed = new Date(now.getTime() + minAdvanceHours * 60 * 60 * 1000);
-
-  const slots: TimeSlot[] = [];
-
-  for (let start = openMin; start + durationMinutes <= closeMin; start += slotInterval) {
-    const end = start + durationMinutes;
-    const startTime = minutesToTime(start);
-    const endTime = minutesToTime(end);
-
-    // Checa antecedência mínima
-    const slotDate = new Date(`${date}T${startTime}:00-03:00`);
-    const isTooSoon = slotDate < minAllowed;
-
-    // Checa pausa/almoço
-    const overlapsBreak =
-      breakStartMin !== null &&
-      breakEndMin !== null &&
-      start < breakEndMin &&
-      end > breakStartMin;
-
-    // Checa agendamentos/bloqueios
-    const overlapsOccupied = occupiedRanges.some(
-      (r) => start < r.end && end + bufferMinutes > r.start
+  const now = Date.now();
+  return Array.from({ length: count }, (_, i) => {
+    const day = addDays(date, i);
+    const business = hours.find(
+      (h) => h.dayOfWeek === new Date(day).getUTCDay(),
     );
-
-    slots.push({
-      startTime,
-      endTime,
-      available: !isTooSoon && !overlapsBreak && !overlapsOccupied,
-    });
-  }
-
-  return { isOpen: true, slots };
+    return {
+      date: day,
+      ...daySchedule(
+        day,
+        duration,
+        business,
+        rules,
+        bookings.filter((b) => b.date === day),
+        blocks.filter((b) => b.date === day),
+        now,
+      ),
+    };
+  });
 }

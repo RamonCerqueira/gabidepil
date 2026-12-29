@@ -236,13 +236,13 @@ export async function getPublicSiteData() {
       }),
     ]);
 
-    const hasDbServices = categories.some((c) => c.services.length > 0);
+
 
     return {
       dbConnected: true,
       settings: settings ?? DEFAULT_SETTINGS,
       hours: hours.length > 0 ? hours : DEFAULT_HOURS,
-      categories: hasDbServices ? categories : DEFAULT_CATEGORIES,
+      categories,
       reviews: reviews.length > 0 ? reviews : DEFAULT_REVIEWS,
       courses,
     };

@@ -51,7 +51,7 @@ const TREATMENTS = [
 ];
 
 export default async function HomePage() {
-  const { settings, hours, categories, reviews, courses } = await getPublicSiteData();
+  const { dbConnected, settings, hours, categories, reviews, courses } = await getPublicSiteData();
 
   const generalWaUrl = buildWhatsAppLink(
     settings.whatsappPhone,
@@ -97,7 +97,7 @@ export default async function HomePage() {
               </p>
 
               <h1 className="font-display text-[clamp(3.1rem,5.4vw,5.1rem)] font-normal leading-[0.98] tracking-[-0.025em] text-espresso">
-                Cuidado clínico e <span className="italic">pele lisa</span> com tempo para você.
+                {settings.heroTitle}
               </h1>
 
               <p className="text-sm sm:text-base text-espresso-soft leading-relaxed max-w-md">
@@ -346,31 +346,13 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* AGENDA ONLINE — 3 COLUNAS ABERTAS */}
-      <section
-        id="agendamento"
-        className="py-24 lg:py-28 px-6 md:px-10 lg:px-14 bg-cream"
-      >
-        <div className="max-w-[1440px] mx-auto space-y-12">
-          <Reveal className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-            <div className="space-y-3 max-w-xl">
-              <p className="text-[11px] font-medium uppercase tracking-[0.26em] text-muted">
-                Agenda Online
-              </p>
-              <h2 className="text-[clamp(2rem,3.6vw,3.1rem)] font-medium tracking-[-0.03em] leading-[1.06] text-espresso">
-                Reserve seu horário direto pelo site.
-              </h2>
-            </div>
-            <p className="text-sm text-espresso-soft leading-relaxed max-w-md">
-              Escolha os serviços, veja os dias disponíveis e finalize sua reserva. Os valores
-              são enviados na confirmação pelo WhatsApp.
-            </p>
-          </Reveal>
-
+      <section id="agendamento" className="booking-section">
+        <div className="max-w-5xl mx-auto">
           <BookingWidget
             categories={categories}
             whatsappPhone={settings.whatsappPhone}
-            openDays={hours.filter((h) => h.isOpen).map((h) => h.dayOfWeek)}
+            address={settings.addressLine + " · " + settings.cityState}
+            online={dbConnected}
           />
         </div>
       </section>
@@ -665,7 +647,7 @@ export default async function HomePage() {
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Tirar dúvida no WhatsApp"
-        className="fixed bottom-6 right-6 z-50 w-12 h-12 rounded-full bg-espresso text-white border border-white/15 shadow-lg flex items-center justify-center hover:bg-rose transition-colors"
+        className="hidden xl:flex fixed bottom-6 right-6 z-50 w-12 h-12 rounded-full bg-espresso text-white border border-white/15 shadow-lg items-center justify-center hover:bg-rose transition-colors"
       >
         <MessageCircle className="w-5 h-5" />
       </a>

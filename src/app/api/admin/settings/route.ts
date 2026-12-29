@@ -22,6 +22,11 @@ const schema = z.object({
   noticeLinkUrl: z.string().max(200).optional(),
   slotIntervalMinutes: z.number().int().min(10).max(120).optional(),
   bufferMinutes: z.number().int().min(0).max(60).optional(),
+  minAdvanceHours: z.number().int().min(0).max(168).optional(),
+  cancellationHours: z.number().int().min(0).max(168).optional(),
+  maxBookingDaysAhead: z.number().int().min(1).max(90).optional(),
+  cityState: z.string().max(100).optional(),
+  zipCode: z.string().max(15).optional(),
   autoWhatsappEnabled: z.boolean().optional(),
 });
 
@@ -33,7 +38,7 @@ export async function GET() {
     Promise.all([
       tx.studioSettings.findUnique({ where: { id: "default" } }),
       tx.businessHour.findMany({ orderBy: { dayOfWeek: "asc" } }),
-      tx.blockedSlot.findMany({ orderBy: { date: "asc" }, take: 50 }),
+      tx.blockedSlot.findMany({ orderBy: { date: "asc" } }),
     ])
   );
 

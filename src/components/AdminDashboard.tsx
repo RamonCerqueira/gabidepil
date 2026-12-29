@@ -1,5 +1,7 @@
 "use client";
 
+import { BookingWidget } from "./BookingWidget";
+import { PAYMENT_METHOD_LABELS_PT } from "@/lib/format";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -31,9 +33,19 @@ import { ClientsTab } from "./admin/ClientsTab";
 import { FinanceTab } from "./admin/FinanceTab";
 import { CoursesTab } from "./admin/CoursesTab";
 import { WhatsAppLogsTab } from "./admin/WhatsAppLogsTab";
-import { BusinessHoursEditor, BusinessHourItem } from "./admin/BusinessHoursEditor";
+import {
+  BusinessHoursEditor,
+  BusinessHourItem,
+} from "./admin/BusinessHoursEditor";
 
-type Tab = "agenda" | "servicos" | "clientes" | "financeiro" | "cursos" | "whatsapp" | "config";
+type Tab =
+  | "agenda"
+  | "servicos"
+  | "clientes"
+  | "financeiro"
+  | "cursos"
+  | "whatsapp"
+  | "config";
 
 interface Category {
   id: string;
@@ -79,6 +91,14 @@ interface BlockedSlotItem {
 }
 
 interface SettingsState {
+  heroTitle: string;
+  heroSubtitle: string;
+  cityState: string;
+  zipCode: string;
+  pixInstructions: string;
+  minAdvanceHours: number;
+  maxBookingDaysAhead: number;
+  cancellationHours: number;
   whatsappPhone: string;
   whatsappDisplay: string;
   courseWhatsappPhone: string;
@@ -101,12 +121,24 @@ export function AdminDashboard({ userName }: { userName: string }) {
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState("");
 
+  const [creating, setCreating] = useState(false);
+  const [agendaDate, setAgendaDate] = useState("");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [blockedSlots, setBlockedSlots] = useState<BlockedSlotItem[]>([]);
   const [hours, setHours] = useState<BusinessHourItem[]>([]);
   const [settings, setSettings] = useState<SettingsState>({
+    heroTitle: "",
+    heroSubtitle: "",
+    cityState: "Salvador - BA",
+    zipCode: "",
+    pixInstructions: "",
+    minAdvanceHours: 2,
+    maxBookingDaysAhead: 45,
+    cancellationHours: 4,
     whatsappPhone: "5571987687031",
     whatsappDisplay: "(71) 98768-7031",
     courseWhatsappPhone: "5571987721506",
@@ -150,7 +182,7 @@ export function AdminDashboard({ userName }: { userName: string }) {
     setLoading(true);
     try {
       const [apptsRes, svcsRes, setRes] = await Promise.all([
-        fetch("/api/admin/appointments"),
+        fetch("/api/admin/appointments?date=" + agendaDate),
         fetch("/api/admin/services"),
         fetch("/api/admin/settings"),
       ]);
@@ -158,6 +190,7 @@ export function AdminDashboard({ userName }: { userName: string }) {
         router.push("/admin/login");
         return;
       }
+      if (!apptsRes.ok || !svcsRes.ok || !setRes.ok) throw Error();
       const apptsData = await apptsRes.json();
       const svcsData = await svcsRes.json();
       const setData = await setRes.json();
@@ -175,6 +208,8 @@ export function AdminDashboard({ userName }: { userName: string }) {
         setHours(setData.hours);
       }
       setBlockedSlots(setData.blockedSlots || []);
+    } catch {
+      showToast("Erro ao carregar painel. Recarregue a página.");
     } finally {
       setLoading(false);
     }
@@ -183,7 +218,7 @@ export function AdminDashboard({ userName }: { userName: string }) {
   useEffect(() => {
     loadAll();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [agendaDate]);
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -193,7 +228,13 @@ export function AdminDashboard({ userName }: { userName: string }) {
 
   async function updateAppointment(
     id: string,
-    payload: { status?: string; paymentStatus?: string }
+    payload: {
+      status?: string;
+      paymentStatus?: string;
+      paymentMethod?: string;
+      date?: string;
+      startTime?: string;
+    },
   ) {
     const res = await fetch(`/api/admin/appointments/${id}`, {
       method: "PATCH",
@@ -203,10 +244,11 @@ export function AdminDashboard({ userName }: { userName: string }) {
     if (res.ok) {
       const data = await res.json();
       setAppointments((prev) =>
-        prev.map((a) => (a.id === id ? data.appointment : a))
+        prev.map((a) => (a.id === id ? data.appointment : a)),
       );
       showToast("Agendamento atualizado.");
-    }
+      if (payload.date) await loadAll();
+    } else showToast((await res.json()).error || "Falha ao atualizar.");
   }
 
   async function handleAddCategory(e: React.FormEvent) {
@@ -265,14 +307,19 @@ export function AdminDashboard({ userName }: { userName: string }) {
     }
   }
 
-  async function handleUploadServiceImage(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleUploadServiceImage(
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadingImage(true);
     try {
       const formData = new FormData();
       formData.append("file", file);
-      const res = await fetch("/api/admin/upload", { method: "POST", body: formData });
+      const res = await fetch("/api/admin/upload", {
+        method: "POST",
+        body: formData,
+      });
       const data = await res.json();
       if (!res.ok) {
         showToast(data.error || "Erro ao enviar foto.");
@@ -293,7 +340,9 @@ export function AdminDashboard({ userName }: { userName: string }) {
     });
     if (res.ok) {
       const data = await res.json();
-      setServices((prev) => prev.map((s) => (s.id === svc.id ? data.service : s)));
+      setServices((prev) =>
+        prev.map((s) => (s.id === svc.id ? data.service : s)),
+      );
       showToast(data.service.active ? "Serviço ativado." : "Serviço pausado.");
     }
   }
@@ -327,11 +376,13 @@ export function AdminDashboard({ userName }: { userName: string }) {
       setBlockDate("");
       setBlockReason("");
       showToast("Horário bloqueado.");
-    }
+    } else showToast((await res.json()).error || "Falha ao bloquear.");
   }
 
   async function handleDeleteBlock(id: string) {
-    const res = await fetch(`/api/admin/blocked-slots?id=${id}`, { method: "DELETE" });
+    const res = await fetch(`/api/admin/blocked-slots?id=${id}`, {
+      method: "DELETE",
+    });
     if (res.ok) {
       setBlockedSlots((prev) => prev.filter((b) => b.id !== id));
       showToast("Bloqueio removido.");
@@ -352,8 +403,15 @@ export function AdminDashboard({ userName }: { userName: string }) {
     }
   }
 
+  const filtered = appointments.filter(
+    (a) =>
+      (!statusFilter || a.status === statusFilter) &&
+      (a.client.name + " " + a.client.phone)
+        .toLowerCase()
+        .includes(search.toLowerCase().trim()),
+  );
   const confirmedRevenue = appointments
-    .filter((a) => a.status === "COMPLETED" || a.paymentStatus === "PAID")
+    .filter((a) => a.paymentStatus === "PAID" && a.status !== "CANCELLED")
     .reduce((acc, a) => acc + a.totalPriceCents, 0);
 
   return (
@@ -396,11 +454,51 @@ export function AdminDashboard({ userName }: { userName: string }) {
       )}
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <section className="rounded-3xl bg-rose-dark text-white px-6 py-7 flex flex-wrap justify-between gap-5 items-center">
+          <div>
+            <p className="uppercase tracking-[.2em] text-xs">
+              Gabi Depil · Gestão
+            </p>
+            <h1 className="font-display text-4xl mt-2">
+              {agendaDate ? formatDateBR(agendaDate) : "De hoje em diante"}
+            </h1>
+          </div>
+          <button
+            className="bg-ivory text-rose-dark rounded-full px-5 py-3 font-semibold"
+            onClick={() => {
+              setTab("agenda");
+              setCreating(!creating);
+            }}
+          >
+            {creating ? "Fechar formulário" : "+ Novo agendamento"}
+          </button>
+        </section>
+        {creating && (
+          <BookingWidget
+            categories={categories.map((c) => ({
+              ...c,
+              services: services.filter(
+                (s) => s.active && s.categoryId === c.id,
+              ),
+            }))}
+            whatsappPhone={settings.whatsappPhone}
+            address={settings.addressLine + " · " + settings.cityState}
+            onDone={() => {
+              setCreating(false);
+              setSearch("");
+              setStatusFilter("");
+              if (agendaDate) setAgendaDate("");
+              else loadAll();
+            }}
+          />
+        )}
         {/* Resumo rápido */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
           <div className="soft-card rounded-2xl p-4">
             <p className="text-xs text-muted">Agendamentos</p>
-            <p className="font-display text-3xl text-espresso mt-1">{appointments.length}</p>
+            <p className="font-display text-3xl text-espresso mt-1">
+              {appointments.length}
+            </p>
           </div>
           <div className="soft-card rounded-2xl p-4">
             <p className="text-xs text-muted">Pendentes</p>
@@ -415,7 +513,7 @@ export function AdminDashboard({ userName }: { userName: string }) {
             </p>
           </div>
           <div className="soft-card rounded-2xl p-4">
-            <p className="text-xs text-muted">Receita paga/concluída</p>
+            <p className="text-xs text-muted">Total pago no período</p>
             <p className="font-display text-2xl sm:text-3xl text-gold-dark mt-1">
               {formatCurrency(confirmedRevenue)}
             </p>
@@ -462,32 +560,78 @@ export function AdminDashboard({ userName }: { userName: string }) {
             {tab === "agenda" && (
               <div className="grid lg:grid-cols-3 gap-6">
                 <div className="lg:col-span-2 space-y-3">
-                  <h2 className="font-display text-2xl text-espresso">Próximos agendamentos</h2>
-                  {appointments.length === 0 ? (
+                  <h2 className="font-display text-2xl text-espresso">
+                    Atendimentos
+                  </h2>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <input
+                      aria-label="Pesquisar cliente"
+                      placeholder="Nome ou telefone"
+                      className="studio-field"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                    />
+                    <select
+                      aria-label="Filtrar status"
+                      className="studio-field"
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value)}
+                    >
+                      <option value="">Todos os status</option>
+                      {Object.entries(STATUS_LABELS_PT).map(([k, v]) => (
+                        <option value={k} key={k}>
+                          {v}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      aria-label="Data da agenda"
+                      className="studio-field"
+                      type="date"
+                      value={agendaDate}
+                      onChange={(e) => setAgendaDate(e.target.value)}
+                    />
+                    <button
+                      onClick={() => {
+                        setAgendaDate("");
+                        setSearch("");
+                        setStatusFilter("");
+                      }}
+                    >
+                      Limpar filtros
+                    </button>
+                  </div>
+                  {filtered.length === 0 ? (
                     <div className="soft-card rounded-2xl p-8 text-center text-sm text-muted">
-                      Nenhum agendamento registrado ainda.
+                      Nenhum atendimento para esses filtros.
                     </div>
                   ) : (
-                    appointments.map((appt) => {
+                    filtered.map((appt) => {
                       const waUrl = buildWhatsAppLink(
                         appt.client.phone,
                         `Olá ${appt.client.name}! ✨ Passando para falar sobre seu horário na Gabi Depil no dia ${formatDateBR(
-                          appt.date
-                        )} às ${appt.startTime}.`
+                          appt.date,
+                        )} às ${appt.startTime}.`,
                       );
                       return (
-                        <div key={appt.id} className="soft-card rounded-2xl p-4 space-y-3">
+                        <div
+                          key={appt.id}
+                          className="soft-card rounded-2xl p-4 space-y-3"
+                        >
                           <div className="flex flex-wrap items-start justify-between gap-2">
                             <div>
                               <p className="font-semibold text-espresso">
                                 {appt.client.name}
                               </p>
                               <p className="text-xs text-muted">
-                                {formatDateBR(appt.date)} · {appt.startTime}–{appt.endTime} (
+                                {formatDateBR(appt.date)} · {appt.startTime}–
+                                {appt.endTime} (
                                 {formatDuration(appt.totalMinutes)})
                               </p>
                               <p className="text-xs text-espresso-soft mt-1">
-                                {appt.services.map((s) => s.serviceName).join(", ")}
+                                {appt.services
+                                  .map((s) => s.serviceName)
+                                  .join(", ")}
                               </p>
                             </div>
                             <div className="text-right">
@@ -500,35 +644,106 @@ export function AdminDashboard({ userName }: { userName: string }) {
                             </div>
                           </div>
 
+                          {appt.notes && (
+                            <p className="text-sm">
+                              Observações · {appt.notes}
+                            </p>
+                          )}
+                          {["CONFIRMED", "PENDING"].includes(appt.status) && (
+                            <details>
+                              <summary className="cursor-pointer text-sm text-rose-dark font-bold">
+                                Remarcar atendimento
+                              </summary>
+                              <form
+                                className="grid gap-2 sm:grid-cols-3"
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  const form = new FormData(e.currentTarget);
+                                  updateAppointment(appt.id, {
+                                    date: String(form.get("date")),
+                                    startTime: String(form.get("time")),
+                                  });
+                                }}
+                              >
+                                <input
+                                  type="date"
+                                  name="date"
+                                  aria-label="Nova data"
+                                  required
+                                  defaultValue={appt.date}
+                                  className="studio-field"
+                                />
+                                <input
+                                  type="time"
+                                  name="time"
+                                  aria-label="Novo horário"
+                                  required
+                                  defaultValue={appt.startTime}
+                                  className="studio-field"
+                                />
+                                <button className="text-rose-dark font-bold">
+                                  Salvar horário
+                                </button>
+                              </form>
+                            </details>
+                          )}
                           <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-line/70">
                             <select
+                              aria-label="Status do atendimento"
                               value={appt.status}
                               onChange={(e) =>
-                                updateAppointment(appt.id, { status: e.target.value })
+                                updateAppointment(appt.id, {
+                                  status: e.target.value,
+                                })
                               }
                               className="rounded-lg border border-line bg-ivory px-2.5 py-1.5 text-xs font-medium"
                             >
-                              {Object.entries(STATUS_LABELS_PT).map(([k, v]) => (
-                                <option key={k} value={k}>
-                                  {v}
-                                </option>
-                              ))}
+                              {Object.entries(STATUS_LABELS_PT).map(
+                                ([k, v]) => (
+                                  <option key={k} value={k}>
+                                    {v}
+                                  </option>
+                                ),
+                              )}
                             </select>
 
                             <select
+                              aria-label="Pagamento"
                               value={appt.paymentStatus}
                               onChange={(e) =>
-                                updateAppointment(appt.id, { paymentStatus: e.target.value })
+                                updateAppointment(appt.id, {
+                                  paymentStatus: e.target.value,
+                                })
                               }
                               className="rounded-lg border border-line bg-ivory px-2.5 py-1.5 text-xs font-medium"
                             >
-                              {Object.entries(PAYMENT_STATUS_LABELS_PT).map(([k, v]) => (
-                                <option key={k} value={k}>
-                                  Pagamento: {v}
-                                </option>
-                              ))}
+                              {Object.entries(PAYMENT_STATUS_LABELS_PT).map(
+                                ([k, v]) => (
+                                  <option key={k} value={k}>
+                                    Pagamento: {v}
+                                  </option>
+                                ),
+                              )}
                             </select>
 
+                            <select
+                              aria-label="Forma de pagamento"
+                              className="rounded-lg border border-line p-2 text-xs"
+                              value={appt.paymentMethod}
+                              onChange={(e) =>
+                                updateAppointment(appt.id, {
+                                  paymentMethod: e.target.value,
+                                })
+                              }
+                            >
+                              {Object.entries(PAYMENT_METHOD_LABELS_PT).map(
+                                ([k, v]) => (
+                                  <option key={k} value={k}>
+                                    {v}
+                                  </option>
+                                ),
+                              )}
+                            </select>
                             <a
                               href={waUrl}
                               target="_blank"
@@ -547,8 +762,13 @@ export function AdminDashboard({ userName }: { userName: string }) {
 
                 {/* Bloqueios */}
                 <div className="space-y-4">
-                  <h2 className="font-display text-2xl text-espresso">Bloquear dia / horário</h2>
-                  <form onSubmit={handleAddBlock} className="soft-card rounded-2xl p-4 space-y-3">
+                  <h2 className="font-display text-2xl text-espresso">
+                    Bloquear dia / horário
+                  </h2>
+                  <form
+                    onSubmit={handleAddBlock}
+                    className="soft-card rounded-2xl p-4 space-y-3"
+                  >
                     <input
                       type="date"
                       required
@@ -604,7 +824,9 @@ export function AdminDashboard({ userName }: { userName: string }) {
                         <div>
                           <p className="font-semibold text-espresso">
                             {formatDateBR(b.date)}{" "}
-                            {b.allDay ? "(dia todo)" : `${b.startTime}–${b.endTime}`}
+                            {b.allDay
+                              ? "(dia todo)"
+                              : `${b.startTime}–${b.endTime}`}
                           </p>
                           {b.reason && <p className="text-muted">{b.reason}</p>}
                         </div>
@@ -626,7 +848,9 @@ export function AdminDashboard({ userName }: { userName: string }) {
               <div className="grid lg:grid-cols-3 gap-6">
                 <div className="space-y-4">
                   <div className="soft-card rounded-2xl p-5 space-y-3">
-                    <h2 className="font-display text-2xl text-espresso">Novo serviço</h2>
+                    <h2 className="font-display text-2xl text-espresso">
+                      Novo serviço
+                    </h2>
                     <form onSubmit={handleAddService} className="space-y-3">
                       <select
                         required
@@ -686,8 +910,8 @@ export function AdminDashboard({ userName }: { userName: string }) {
                         {uploadingImage
                           ? "Enviando foto..."
                           : svcImageUrl
-                          ? "Foto pronta (trocar)"
-                          : "Foto do serviço (opcional)"}
+                            ? "Foto pronta (trocar)"
+                            : "Foto do serviço (opcional)"}
                         <input
                           type="file"
                           accept="image/jpeg,image/png,image/webp"
@@ -706,7 +930,9 @@ export function AdminDashboard({ userName }: { userName: string }) {
                   </div>
 
                   <div className="soft-card rounded-2xl p-5 space-y-3">
-                    <h3 className="font-semibold text-sm text-espresso">Nova categoria</h3>
+                    <h3 className="font-semibold text-sm text-espresso">
+                      Nova categoria
+                    </h3>
                     <form onSubmit={handleAddCategory} className="flex gap-2">
                       <input
                         type="text"
@@ -726,11 +952,13 @@ export function AdminDashboard({ userName }: { userName: string }) {
                 </div>
 
                 <div className="lg:col-span-2 space-y-3">
-                  <h2 className="font-display text-2xl text-espresso">Serviços cadastrados</h2>
+                  <h2 className="font-display text-2xl text-espresso">
+                    Serviços cadastrados
+                  </h2>
                   {services.length === 0 ? (
                     <div className="soft-card rounded-2xl p-8 text-center text-sm text-muted">
-                      Nenhum serviço cadastrado ainda. Use o formulário ao lado para adicionar os
-                      primeiros serviços e preços.
+                      Nenhum serviço cadastrado ainda. Use o formulário ao lado
+                      para adicionar os primeiros serviços e preços.
                     </div>
                   ) : (
                     services.map((svc) => (
@@ -740,7 +968,9 @@ export function AdminDashboard({ userName }: { userName: string }) {
                       >
                         <div>
                           <div className="flex items-center gap-2">
-                            <p className="font-semibold text-espresso">{svc.name}</p>
+                            <p className="font-semibold text-espresso">
+                              {svc.name}
+                            </p>
                             <span className="text-[11px] rounded-full bg-champagne px-2 py-0.5 text-espresso-soft">
                               {svc.category?.name}
                             </span>
@@ -753,7 +983,9 @@ export function AdminDashboard({ userName }: { userName: string }) {
                           <p className="text-xs text-muted mt-0.5">
                             {formatDuration(svc.durationMinutes)} ·{" "}
                             <strong className="text-rose-dark">
-                              {formatCurrency(svc.promoPriceCents ?? svc.priceCents)}
+                              {formatCurrency(
+                                svc.promoPriceCents ?? svc.priceCents,
+                              )}
                             </strong>
                             {svc.promoPriceCents !== null && (
                               <span className="line-through ml-1">
@@ -763,6 +995,115 @@ export function AdminDashboard({ userName }: { userName: string }) {
                           </p>
                         </div>
 
+                        <details>
+                          <summary className="cursor-pointer text-rose-dark font-bold text-sm">
+                            Editar serviço
+                          </summary>
+                          <form
+                            className="grid gap-2 text-sm py-3"
+                            onSubmit={async (e) => {
+                              e.preventDefault();
+                              const data = new FormData(e.currentTarget);
+                              const res = await fetch(
+                                "/api/admin/services/" + svc.id,
+                                {
+                                  method: "PATCH",
+                                  headers: {
+                                    "Content-Type": "application/json",
+                                  },
+                                  body: JSON.stringify({
+                                    name: data.get("name"),
+                                    description: data.get("description"),
+                                    priceCents: Math.round(
+                                      Number(data.get("price")) * 100,
+                                    ),
+                                    promoPriceCents: data.get("promo")
+                                      ? Math.round(
+                                          Number(data.get("promo")) * 100,
+                                        )
+                                      : null,
+                                    durationMinutes: Number(
+                                      data.get("minutes"),
+                                    ),
+                                    featured: data.has("featured"),
+                                  }),
+                                },
+                              );
+                              if (res.ok) {
+                                await loadAll();
+                                showToast("Serviço atualizado.");
+                              } else showToast("Confira os dados do serviço.");
+                            }}
+                          >
+                            <label>
+                              Nome
+                              <input
+                                required
+                                className="studio-field"
+                                name="name"
+                                defaultValue={svc.name}
+                              />
+                            </label>
+                            <label>
+                              Descrição
+                              <textarea
+                                className="studio-field"
+                                name="description"
+                                defaultValue={svc.description ?? ""}
+                              />
+                            </label>
+                            <label>
+                              Preço (R$)
+                              <input
+                                required
+                                className="studio-field"
+                                name="price"
+                                type="number"
+                                step=".01"
+                                min="0"
+                                defaultValue={svc.priceCents / 100}
+                              />
+                            </label>
+                            <label>
+                              Promoção (R$)
+                              <input
+                                className="studio-field"
+                                name="promo"
+                                type="number"
+                                step=".01"
+                                min="0"
+                                defaultValue={
+                                  svc.promoPriceCents == null
+                                    ? ""
+                                    : svc.promoPriceCents / 100
+                                }
+                              />
+                            </label>
+                            <label>
+                              Duração (min)
+                              <input
+                                required
+                                className="studio-field"
+                                name="minutes"
+                                type="number"
+                                min="5"
+                                max="480"
+                                defaultValue={svc.durationMinutes}
+                              />
+                            </label>
+                            <label>
+                              <input
+                                type="checkbox"
+                                name="featured"
+                                defaultChecked={svc.featured}
+                              />{" "}
+                              Destaque
+                            </label>
+                            <button className="bg-rose rounded-full text-white py-3">
+                              Salvar alterações
+                            </button>
+                          </form>
+                        </details>
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
@@ -796,118 +1137,225 @@ export function AdminDashboard({ userName }: { userName: string }) {
 
             {tab === "config" && (
               <div className="space-y-6">
-              <form
-                onSubmit={handleSaveSettings}
-                className="soft-card rounded-3xl p-6 sm:p-8 max-w-3xl space-y-6"
-              >
-                <div className="space-y-3">
-                  <h2 className="font-display text-2xl text-espresso">Aviso no topo do site</h2>
-                  <label className="flex items-center gap-2 text-sm text-espresso-soft">
-                    <input
-                      type="checkbox"
-                      checked={settings.noticeEnabled}
-                      onChange={(e) =>
-                        setSettings({ ...settings, noticeEnabled: e.target.checked })
-                      }
-                    />
-                    Exibir banner de aviso
-                  </label>
-                  <input
-                    type="text"
-                    value={settings.noticeText}
-                    onChange={(e) => setSettings({ ...settings, noticeText: e.target.value })}
-                    placeholder="Texto do aviso..."
-                    className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm"
-                  />
-                </div>
-
-                <div className="grid sm:grid-cols-2 gap-4 pt-4 border-t border-line">
-                  <div>
-                    <label className="block text-xs font-medium text-muted mb-1">
-                      WhatsApp Atendimentos (com 55)
-                    </label>
-                    <input
-                      type="text"
-                      value={settings.whatsappPhone}
-                      onChange={(e) =>
-                        setSettings({ ...settings, whatsappPhone: e.target.value })
-                      }
-                      className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-muted mb-1">
-                      WhatsApp Cursos (com 55)
-                    </label>
-                    <input
-                      type="text"
-                      value={settings.courseWhatsappPhone}
-                      onChange={(e) =>
-                        setSettings({ ...settings, courseWhatsappPhone: e.target.value })
-                      }
-                      className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid sm:grid-cols-2 gap-4 pt-4 border-t border-line">
-                  <div>
-                    <label className="block text-xs font-medium text-muted mb-1">
-                      Chave Pix (manual)
-                    </label>
-                    <input
-                      type="text"
-                      value={settings.pixKey}
-                      onChange={(e) => setSettings({ ...settings, pixKey: e.target.value })}
-                      placeholder="CPF, telefone, e-mail ou aleatória"
-                      className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-muted mb-1">
-                      Nome do titular do Pix
-                    </label>
-                    <input
-                      type="text"
-                      value={settings.pixHolderName}
-                      onChange={(e) =>
-                        setSettings({ ...settings, pixHolderName: e.target.value })
-                      }
-                      className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div className="pt-4 border-t border-line space-y-2">
-                  <label className="flex items-center gap-2 text-sm font-medium text-espresso">
-                    <input
-                      type="checkbox"
-                      checked={settings.autoWhatsappEnabled}
-                      onChange={(e) =>
-                        setSettings({
-                          ...settings,
-                          autoWhatsappEnabled: e.target.checked,
-                        })
-                      }
-                    />
-                    Ativar envio automático via Evolution API (VPS)
-                  </label>
-                  <p className="text-xs text-muted">
-                    Quando ativado, envia confirmação e lembretes automáticos (24h e 2h antes).
-                    Mesmo desligado, os botões de WhatsApp manual (`wa.me`) continuam funcionando.
-                  </p>
-                </div>
-
-                <button
-                  type="submit"
-                  className="rounded-full bg-rose text-white px-8 py-3 text-sm font-semibold hover:bg-rose-dark transition"
+                <form
+                  onSubmit={handleSaveSettings}
+                  className="soft-card rounded-3xl p-6 sm:p-8 max-w-3xl space-y-6"
                 >
-                  Salvar configurações
-                </button>
-              </form>
-              {hours.length > 0 && (
-                <BusinessHoursEditor initialHours={hours} onToast={showToast} />
-              )}
+                  <div className="space-y-3">
+                    <h2 className="font-display text-3xl">Regras da agenda</h2>
+                    <div className="grid sm:grid-cols-2 gap-4">
+                      {(
+                        [
+                          [
+                            "slotIntervalMinutes",
+                            "Intervalo da grade (min)",
+                            10,
+                            120,
+                          ],
+                          [
+                            "bufferMinutes",
+                            "Pausa entre clientes (min)",
+                            0,
+                            60,
+                          ],
+                          [
+                            "minAdvanceHours",
+                            "Antecedência mínima (h)",
+                            0,
+                            168,
+                          ],
+                          [
+                            "maxBookingDaysAhead",
+                            "Agenda aberta por (dias)",
+                            1,
+                            90,
+                          ],
+                          [
+                            "cancellationHours",
+                            "Antecedência para cancelar (h)",
+                            0,
+                            168,
+                          ],
+                        ] as const
+                      ).map(([key, title, min, max]) => (
+                        <label key={key} className="text-sm">
+                          {title}
+                          <input
+                            className="studio-field"
+                            type="number"
+                            required
+                            min={min}
+                            max={max}
+                            value={settings[key]}
+                            onChange={(e) =>
+                              setSettings({
+                                ...settings,
+                                [key]: Number(e.target.value),
+                              })
+                            }
+                          />
+                        </label>
+                      ))}
+                    </div>
+                    <h2 className="font-display text-3xl">
+                      Informações do estúdio
+                    </h2>
+                    {(
+                      [
+                        ["heroTitle", "Título da página"],
+                        ["heroSubtitle", "Apresentação"],
+                        ["addressLine", "Endereço"],
+                        ["cityState", "Cidade e estado"],
+                        ["zipCode", "CEP"],
+                        ["whatsappDisplay", "Telefone exibido"],
+                        [
+                          "courseWhatsappDisplay",
+                          "Telefone dos cursos exibido",
+                        ],
+                        ["pixInstructions", "Instruções do Pix"],
+                        ["noticeLinkLabel", "Texto do link do aviso"],
+                      ] as const
+                    ).map(([key, title]) => (
+                      <label className="block text-sm" key={key}>
+                        {title}
+                        <input
+                          className="studio-field"
+                          value={settings[key]}
+                          onChange={(e) =>
+                            setSettings({ ...settings, [key]: e.target.value })
+                          }
+                        />
+                      </label>
+                    ))}
+                    <h2 className="font-display text-2xl text-espresso">
+                      Aviso no topo do site
+                    </h2>
+                    <label className="flex items-center gap-2 text-sm text-espresso-soft">
+                      <input
+                        type="checkbox"
+                        checked={settings.noticeEnabled}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            noticeEnabled: e.target.checked,
+                          })
+                        }
+                      />
+                      Exibir banner de aviso
+                    </label>
+                    <input
+                      type="text"
+                      value={settings.noticeText}
+                      onChange={(e) =>
+                        setSettings({ ...settings, noticeText: e.target.value })
+                      }
+                      placeholder="Texto do aviso..."
+                      className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm"
+                    />
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-4 pt-4 border-t border-line">
+                    <div>
+                      <label className="block text-xs font-medium text-muted mb-1">
+                        WhatsApp Atendimentos (com 55)
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.whatsappPhone}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            whatsappPhone: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-muted mb-1">
+                        WhatsApp Cursos (com 55)
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.courseWhatsappPhone}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            courseWhatsappPhone: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-4 pt-4 border-t border-line">
+                    <div>
+                      <label className="block text-xs font-medium text-muted mb-1">
+                        Chave Pix (manual)
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.pixKey}
+                        onChange={(e) =>
+                          setSettings({ ...settings, pixKey: e.target.value })
+                        }
+                        placeholder="CPF, telefone, e-mail ou aleatória"
+                        className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-muted mb-1">
+                        Nome do titular do Pix
+                      </label>
+                      <input
+                        type="text"
+                        value={settings.pixHolderName}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            pixHolderName: e.target.value,
+                          })
+                        }
+                        className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-line space-y-2">
+                    <label className="flex items-center gap-2 text-sm font-medium text-espresso">
+                      <input
+                        type="checkbox"
+                        checked={settings.autoWhatsappEnabled}
+                        onChange={(e) =>
+                          setSettings({
+                            ...settings,
+                            autoWhatsappEnabled: e.target.checked,
+                          })
+                        }
+                      />
+                      Ativar envio automático via Evolution API (VPS)
+                    </label>
+                    <p className="text-xs text-muted">
+                      Quando ativado, envia confirmação e lembretes automáticos
+                      (24h e 2h antes). Mesmo desligado, os botões de WhatsApp
+                      manual (`wa.me`) continuam funcionando.
+                    </p>
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="rounded-full bg-rose text-white px-8 py-3 text-sm font-semibold hover:bg-rose-dark transition"
+                  >
+                    Salvar configurações
+                  </button>
+                </form>
+                {hours.length > 0 && (
+                  <BusinessHoursEditor
+                    initialHours={hours}
+                    onToast={showToast}
+                  />
+                )}
               </div>
             )}
           </>
