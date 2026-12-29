@@ -7,7 +7,7 @@ import {
   Star,
 } from "lucide-react";
 import Link from "next/link";
-import { BookingWidget } from "@/components/BookingWidget";
+import { BookingDrawer } from "@/components/BookingDrawer";
 import { CourseLeadForm } from "@/components/CourseLeadForm";
 import { LandingFaq } from "@/components/LandingFaq";
 import { LandingHeader } from "@/components/LandingHeader";
@@ -323,17 +323,17 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section id="agendamento" className="booking-section">
-        <div className="max-w-5xl mx-auto">
-          <BookingWidget
-            key={dbConnected ? "online" : "offline"}
-            categories={categories}
-            whatsappPhone={settings.whatsappPhone}
-            address={settings.addressLine + " · " + settings.cityState}
-            studioName={settings.studioName}
-            online={dbConnected}
-          />
-        </div>
+      <section
+        id="agendamento"
+        className="py-20 lg:py-24 bg-cream border-y border-line"
+      >
+        <BookingDrawer
+          categories={categories}
+          whatsappPhone={settings.whatsappPhone}
+          address={settings.addressLine + " · " + settings.cityState}
+          studioName={settings.studioName}
+          online={dbConnected}
+        />
       </section>
 
       {/* CURSO EPILAÇÃO VIP (DARK EDITORIAL) */}

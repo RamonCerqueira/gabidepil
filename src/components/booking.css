@@ -452,3 +452,25 @@
     scroll-behavior: auto;
   }
 }
+
+/* Ajuste flush para gaveta lateral */
+.gd-drawer-host .gd {
+  max-width: 100%;
+  min-height: 100%;
+  border-radius: 0;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+}
+.gd-drawer-host .gd header {
+  border-radius: 0;
+  padding: 20px 24px;
+}
+.gd-drawer-host .gd footer {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  border-radius: 0;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+}

@@ -2,6 +2,14 @@
 
 Sistema completo de agendamento online, gestão de serviços/preços, avisos, Pix manual e automação de WhatsApp (Evolution API) para a **Gabi Depil** (Massaranduba, Salvador - BA).
 
+## Acesso ao Painel Admin (Demonstração)
+
+- **URL:** `https://gabidepil.genioplay.com.br/admin`
+- **E-mail:** `admin@gabidepil.com.br`
+- **Senha:** `GabiDepil@2026`
+
+> **Atenção:** credenciais temporárias de demonstração. Altere a senha em `/admin → Equipe` (ou via variáveis de ambiente) antes da operação definitiva.
+
 ## Atualização do painel
 
 Em um banco existente, execute `npm run db:content` e `npm run prisma:generate` antes de iniciar a nova versão. O primeiro comando cria apenas a tabela de conteúdo. Em uma instalação nova, o esquema completo já inclui essa tabela. Para instalações com políticas RLS, aplique `npm run db:rls` depois de criar as tabelas. Configure `SESSION_SECRET` em produção. As sessões anteriores precisam de novo login.

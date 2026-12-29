@@ -289,12 +289,23 @@ export function BookingWidget({
       {selected.map((s) => (
         <div key={s.id}>
           <span>{s.name}</span>
-          <strong>{formatCurrency(s.promoPriceCents ?? s.priceCents)}</strong>
+          <strong>
+            {(s.promoPriceCents ?? s.priceCents) > 0
+              ? formatCurrency(s.promoPriceCents ?? s.priceCents)
+              : "A confirmar"}
+          </strong>
         </div>
       ))}
       <div>
-        <span>{formatDuration(duration)} · Total estimado</span>
-        <strong>{formatCurrency(receipt?.totalPriceCents ?? total)}</strong>
+        <span>
+          {formatDuration(duration)} ·{" "}
+          {(receipt?.totalPriceCents ?? total) > 0 ? "Total estimado" : "Valor"}
+        </span>
+        <strong>
+          {(receipt?.totalPriceCents ?? total) > 0
+            ? formatCurrency(receipt?.totalPriceCents ?? total)
+            : "Enviado no WhatsApp"}
+        </strong>
       </div>
       {time && (
         <p>
@@ -472,10 +483,18 @@ export function BookingWidget({
                           </span>
                         </span>
                         <span className="gd-price">
-                          {s.promoPriceCents != null && (
-                            <del>{formatCurrency(s.priceCents)}</del>
+                          {(s.promoPriceCents ?? s.priceCents) > 0 ? (
+                            <>
+                              {s.promoPriceCents != null && (
+                                <del>{formatCurrency(s.priceCents)}</del>
+                              )}
+                              {formatCurrency(s.promoPriceCents ?? s.priceCents)}
+                            </>
+                          ) : (
+                            <span className="text-[11px] font-normal text-muted">
+                              A confirmar
+                            </span>
                           )}
-                          {formatCurrency(s.promoPriceCents ?? s.priceCents)}
                         </span>
                         <span className="gd-check">
                           {active ? <Check size={18} /> : <Plus size={18} />}
@@ -735,7 +754,11 @@ export function BookingWidget({
                 </span>
               )}
               <strong>
-                {ids.length ? formatCurrency(total) : "Sua seleção"}
+                {ids.length
+                  ? total > 0
+                    ? formatCurrency(total)
+                    : ids.length + (ids.length === 1 ? " serviço" : " serviços")
+                  : "Sua seleção"}
               </strong>
               <span>
                 {ids.length
