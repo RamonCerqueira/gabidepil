@@ -2,16 +2,18 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  Calendar,
+  CalendarDays,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
-  Copy,
   Loader2,
   MessageCircle,
   Sparkles,
+  User,
 } from "lucide-react";
-import { formatCurrency, formatDateBR, formatDuration, buildWhatsAppLink } from "@/lib/format";
+import { buildWhatsAppLink, formatDateBR, formatDuration } from "@/lib/format";
 
 export interface BookingServiceItem {
   id: string;
@@ -50,37 +52,73 @@ interface CreatedAppointment {
   manageUrl: string;
 }
 
+const WEEKDAYS_SHORT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const MONTHS_PT = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
+];
+
+function toISO(date: Date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 export function BookingWidget({
   categories,
   whatsappPhone,
-  pixKey,
-  pixHolderName,
-  pixInstructions,
+  openDays = [2, 3, 4, 5, 6],
 }: {
   categories: BookingCategory[];
   whatsappPhone: string;
-  pixKey: string;
-  pixHolderName: string;
-  pixInstructions: string;
+  openDays?: number[];
+  pixKey?: string;
+  pixHolderName?: string;
+  pixInstructions?: string;
 }) {
   const nonEmptyCategories = useMemo(
     () => categories.filter((c) => c.services.length > 0),
     [categories]
   );
 
-  const [activeCatId, setActiveCatId] = useState<string>(nonEmptyCategories[0]?.id ?? "");
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const openDaysSet = useMemo(() => new Set(openDays), [openDays]);
 
-  const todayISO = useMemo(() => {
+  const today = useMemo(() => {
     const d = new Date();
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
+    d.setHours(0, 0, 0, 0);
+    return d;
   }, []);
 
-  const [date, setDate] = useState(todayISO);
+  // Primeiro dia útil aberto a partir de hoje
+  const initialDate = useMemo(() => {
+    const d = new Date(today);
+    for (let i = 0; i < 14; i++) {
+      if (openDaysSet.has(d.getDay())) return toISO(d);
+      d.setDate(d.getDate() + 1);
+    }
+    return toISO(today);
+  }, [today, openDaysSet]);
+
+  const [activeCatId, setActiveCatId] = useState<string>(nonEmptyCategories[0]?.id ?? "");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  const [viewMonth, setViewMonth] = useState<Date>(() => {
+    const [y, m] = initialDate.split("-").map(Number);
+    return new Date(y, m - 1, 1);
+  });
+  const [date, setDate] = useState(initialDate);
+
   const [slots, setSlots] = useState<SlotItem[]>([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [slotsMessage, setSlotsMessage] = useState<string | null>(null);
@@ -88,12 +126,10 @@ export function BookingWidget({
 
   const [clientName, setClientName] = useState("");
   const [clientPhone, setClientPhone] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"PIX_MANUAL" | "CASH">("PIX_MANUAL");
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [created, setCreated] = useState<CreatedAppointment | null>(null);
-  const [copiedPix, setCopiedPix] = useState(false);
 
   const allServices = useMemo(
     () => nonEmptyCategories.flatMap((c) => c.services),
@@ -110,26 +146,24 @@ export function BookingWidget({
     [selectedServices]
   );
 
-  const totalPriceCents = useMemo(
-    () => selectedServices.reduce((acc, s) => acc + (s.promoPriceCents ?? s.priceCents), 0),
-    [selectedServices]
-  );
+  // Duração usada para consultar a agenda mesmo antes de selecionar serviço
+  const queryDuration = totalMinutes > 0 ? totalMinutes : 30;
 
   useEffect(() => {
-    if (step !== 2 || totalMinutes <= 0 || !date) return;
+    if (!date) return;
     let active = true;
     setSlotsLoading(true);
     setSlotsMessage(null);
     setSelectedTime("");
 
-    fetch(`/api/availability?date=${encodeURIComponent(date)}&duration=${totalMinutes}`)
+    fetch(`/api/availability?date=${encodeURIComponent(date)}&duration=${queryDuration}`)
       .then(async (res) => {
         const data = await res.json().catch(() => ({}));
         if (!active) return;
         if (!res.ok) {
           setSlots([]);
           setSlotsMessage(
-            "Agenda aguardando conexão com o banco de dados para exibir os horários em tempo real."
+            "Agenda aguardando conexão com o banco de dados para exibir os horários."
           );
           return;
         }
@@ -137,10 +171,10 @@ export function BookingWidget({
           setSlots([]);
           setSlotsMessage(data.reason || "Estúdio fechado nesta data.");
         } else {
-          setSlots(data.slots || []);
-          const hasAny = (data.slots || []).some((s: SlotItem) => s.available);
-          if (!hasAny) {
-            setSlotsMessage("Sem horários livres nesta data. Tente outro dia.");
+          const list: SlotItem[] = data.slots || [];
+          setSlots(list);
+          if (!list.some((s) => s.available)) {
+            setSlotsMessage("Sem horários livres nesta data. Escolha outro dia.");
           }
         }
       })
@@ -156,7 +190,56 @@ export function BookingWidget({
     return () => {
       active = false;
     };
-  }, [step, date, totalMinutes]);
+  }, [date, queryDuration]);
+
+  const calendarDays = useMemo(() => {
+    const year = viewMonth.getFullYear();
+    const month = viewMonth.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const startWeekday = firstDay.getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const cells: Array<{
+      dateObj: Date;
+      iso: string;
+      day: number;
+      inMonth: boolean;
+      isPast: boolean;
+      isOpenDay: boolean;
+    }> = [];
+
+    // Preenchimento vazio antes do dia 1
+    for (let i = 0; i < startWeekday; i++) {
+      const d = new Date(year, month, 1 - (startWeekday - i));
+      cells.push({
+        dateObj: d,
+        iso: toISO(d),
+        day: d.getDate(),
+        inMonth: false,
+        isPast: d < today,
+        isOpenDay: false,
+      });
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const d = new Date(year, month, day);
+      cells.push({
+        dateObj: d,
+        iso: toISO(d),
+        day,
+        inMonth: true,
+        isPast: d < today,
+        isOpenDay: openDaysSet.has(d.getDay()),
+      });
+    }
+
+    return cells;
+  }, [viewMonth, today, openDaysSet]);
+
+  const canGoPrevMonth = useMemo(() => {
+    const prevEnd = new Date(viewMonth.getFullYear(), viewMonth.getMonth(), 0);
+    return prevEnd >= today;
+  }, [viewMonth, today]);
 
   function toggleService(id: string) {
     setSelectedIds((prev) =>
@@ -167,10 +250,19 @@ export function BookingWidget({
   async function handleConfirm(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    if (!clientName.trim() || !clientPhone.trim()) {
-      setError("Informe seu nome e WhatsApp para concluir a reserva.");
+    if (selectedIds.length === 0) {
+      setError("Selecione pelo menos 1 serviço na coluna da esquerda.");
       return;
     }
+    if (!selectedTime) {
+      setError("Escolha um horário disponível na agenda.");
+      return;
+    }
+    if (!clientName.trim() || !clientPhone.trim()) {
+      setError("Preencha seu nome e WhatsApp para concluir.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch("/api/appointments", {
@@ -182,7 +274,7 @@ export function BookingWidget({
           startTime: selectedTime,
           clientName: clientName.trim(),
           clientPhone: clientPhone.trim(),
-          paymentMethod,
+          paymentMethod: "PIX_MANUAL",
           notes: notes.trim() || undefined,
         }),
       });
@@ -196,13 +288,6 @@ export function BookingWidget({
     } finally {
       setSubmitting(false);
     }
-  }
-
-  async function copyPix() {
-    if (!pixKey) return;
-    await navigator.clipboard.writeText(pixKey);
-    setCopiedPix(true);
-    setTimeout(() => setCopiedPix(false), 2000);
   }
 
   if (nonEmptyCategories.length === 0) {
@@ -225,68 +310,47 @@ export function BookingWidget({
   if (created) {
     const questionWaUrl = buildWhatsAppLink(
       whatsappPhone,
-      `Olá Gabi! Fiz meu agendamento pelo site para ${formatDateBR(created.date)} às ${created.startTime} e gostaria de tirar uma dúvida.`
+      `Olá Gabi! Fiz meu agendamento pelo site para ${formatDateBR(created.date)} às ${created.startTime} (${selectedServices.map((s) => s.name).join(", ")}) e gostaria de tirar uma dúvida.`
     );
     return (
-      <div className="soft-card rounded-[2rem] p-6 sm:p-8 max-w-2xl mx-auto space-y-6">
-        <div className="text-center space-y-2">
+      <div className="soft-card rounded-[2rem] p-7 sm:p-10 max-w-2xl mx-auto space-y-6 text-center">
+        <div className="space-y-2">
           <CheckCircle2 className="w-12 h-12 text-rose mx-auto" />
-          <h3 className="font-display text-3xl text-espresso">Agendamento registrado!</h3>
-          <p className="text-sm text-espresso-soft">
-            Seu horário foi reservado no sistema para{" "}
+          <h3 className="font-display text-3xl sm:text-4xl text-espresso">
+            Agendamento registrado!
+          </h3>
+          <p className="text-sm text-espresso-soft max-w-md mx-auto leading-relaxed">
+            Seu horário foi reservado para{" "}
             <strong className="text-espresso">
               {formatDateBR(created.date)} às {created.startTime}
             </strong>
-            . Você pode acompanhar ou cancelar sua reserva pelo link abaixo.
+            . Você receberá os valores e a confirmação diretamente no seu WhatsApp.
           </p>
         </div>
 
-        <div className="rounded-2xl bg-champagne/60 border border-line p-4 space-y-2 text-sm">
-          <div className="flex justify-between">
+        <div className="rounded-2xl bg-cream border border-line p-5 space-y-2.5 text-sm text-left">
+          <div className="flex justify-between gap-4">
             <span className="text-muted">Serviços</span>
             <span className="font-medium text-right text-espresso">
               {selectedServices.map((s) => s.name).join(", ")}
             </span>
           </div>
-          <div className="flex justify-between">
+          <div className="flex justify-between gap-4">
             <span className="text-muted">Duração estimada</span>
             <span className="font-medium text-espresso">{formatDuration(created.totalMinutes)}</span>
           </div>
-          <div className="flex justify-between border-t border-line pt-2 mt-2">
-            <span className="text-muted font-medium">Valor estimado</span>
-            <span className="font-bold text-rose-dark">
-              {formatCurrency(created.totalPriceCents)}
+          <div className="flex justify-between gap-4 border-t border-line pt-2.5 mt-2">
+            <span className="text-muted">Valores</span>
+            <span className="font-semibold text-rose-dark text-right">
+              Enviados na confirmação pelo WhatsApp
             </span>
           </div>
         </div>
 
-        {paymentMethod === "PIX_MANUAL" && pixKey && (
-          <div className="rounded-2xl border border-gold/40 bg-ivory p-4 space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-gold-dark">
-              Pix Manual (Opcional)
-            </p>
-            <p className="text-xs text-espresso-soft">{pixInstructions}</p>
-            <div className="flex items-center gap-2 pt-1">
-              <code className="flex-1 rounded-xl bg-white border border-line px-3 py-2 text-xs text-espresso truncate">
-                {pixKey}
-              </code>
-              <button
-                type="button"
-                onClick={copyPix}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-espresso text-white px-3.5 py-2 text-xs font-semibold hover:bg-espresso/90 transition"
-              >
-                {copiedPix ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                {copiedPix ? "Copiado" : "Copiar"}
-              </button>
-            </div>
-            <p className="text-[11px] text-muted">Titular: {pixHolderName}</p>
-          </div>
-        )}
-
-        <div className="flex flex-col sm:flex-row gap-3">
+        <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <a
             href={created.manageUrl}
-            className="flex-1 inline-flex items-center justify-center rounded-full bg-espresso text-ivory px-6 py-3.5 text-sm font-semibold hover:bg-rose-dark transition shadow-sm"
+            className="btn-sheen flex-1 inline-flex items-center justify-center rounded-full bg-espresso text-ivory px-6 py-3.5 text-sm font-semibold hover:bg-rose-dark transition shadow-sm"
           >
             Ver / gerenciar meu agendamento
           </a>
@@ -294,7 +358,7 @@ export function BookingWidget({
             href={questionWaUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-2 rounded-full border border-line bg-white px-6 py-3.5 text-sm font-semibold text-espresso hover:bg-champagne transition"
+            className="inline-flex items-center justify-center gap-2 rounded-full border border-line bg-white px-6 py-3.5 text-sm font-semibold text-espresso hover:bg-cream transition"
           >
             <MessageCircle className="w-4 h-4 text-rose" />
             Tirar dúvida no WhatsApp
@@ -307,7 +371,7 @@ export function BookingWidget({
             setCreated(null);
             setSelectedIds([]);
             setSelectedTime("");
-            setStep(1);
+            setNotes("");
           }}
           className="block mx-auto text-xs text-muted underline hover:text-espresso"
         >
@@ -320,329 +384,344 @@ export function BookingWidget({
   const activeCategory =
     nonEmptyCategories.find((c) => c.id === activeCatId) || nonEmptyCategories[0];
 
-  return (
-    <div className="soft-card rounded-[2rem] overflow-hidden max-w-4xl mx-auto">
-      {/* Indicador de passos */}
-      <div className="flex border-b border-line bg-cream/80 text-xs sm:text-sm">
-        {[
-          { n: 1, label: "1. Serviços" },
-          { n: 2, label: "2. Data e Hora" },
-          { n: 3, label: "3. Seus Dados" },
-        ].map((item) => (
-          <button
-            key={item.n}
-            type="button"
-            disabled={item.n > 1 && selectedIds.length === 0}
-            onClick={() => {
-              if (item.n === 3 && !selectedTime) return;
-              setStep(item.n as 1 | 2 | 3);
-            }}
-            className={`flex-1 py-4 px-2 font-semibold tracking-wide transition border-b-2 ${
-              step === item.n
-                ? "border-rose text-espresso bg-white"
-                : "border-transparent text-muted hover:text-espresso disabled:opacity-45"
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+  const availableSlots = slots.filter((s) => s.available);
 
-      <div className="p-5 sm:p-8">
-        {step === 1 && (
-          <div className="space-y-6">
-            {/* Abas de categoria */}
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {nonEmptyCategories.map((cat) => (
+  return (
+    <form
+      onSubmit={handleConfirm}
+      className="soft-card rounded-[2rem] overflow-hidden max-w-7xl mx-auto"
+    >
+      {/* Corpo principal lado a lado: Serviços | Agenda */}
+      <div className="grid lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-line">
+        {/* COLUNA 1: SERVIÇOS */}
+        <div className="lg:col-span-6 p-6 sm:p-8 flex flex-col gap-5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-full bg-espresso text-ivory text-xs font-bold flex items-center justify-center">
+                1
+              </span>
+              <div>
+                <h3 className="font-display text-2xl sm:text-[1.7rem] text-espresso leading-none">
+                  Escolha os serviços
+                </h3>
+                <p className="text-[11px] text-muted mt-0.5">
+                  Valores enviados na confirmação pelo WhatsApp
+                </p>
+              </div>
+            </div>
+            {selectedIds.length > 0 && (
+              <span className="rounded-full bg-rose-soft text-rose-dark text-[11px] font-semibold px-3 py-1 shrink-0">
+                {selectedIds.length} selecionado(s) · {formatDuration(totalMinutes)}
+              </span>
+            )}
+          </div>
+
+          {/* Abas de categoria */}
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {nonEmptyCategories.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setActiveCatId(cat.id)}
+                className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-semibold transition border ${
+                  activeCategory.id === cat.id
+                    ? "bg-espresso text-ivory border-espresso"
+                    : "bg-ivory text-espresso-soft border-line hover:border-rose/50"
+                }`}
+              >
+                {cat.name}
+              </button>
+            ))}
+          </div>
+
+          {/* Lista compacta de serviços (sem preço) */}
+          <div className="grid sm:grid-cols-2 gap-3">
+            {activeCategory.services.map((service) => {
+              const isSelected = selectedIds.includes(service.id);
+              return (
                 <button
-                  key={cat.id}
+                  key={service.id}
                   type="button"
-                  onClick={() => setActiveCatId(cat.id)}
-                  className={`shrink-0 rounded-full px-4 py-2 text-xs sm:text-sm font-medium transition border ${
-                    activeCategory.id === cat.id
-                      ? "bg-espresso text-white border-espresso"
-                      : "bg-ivory text-espresso-soft border-line hover:border-rose/50"
+                  onClick={() => toggleService(service.id)}
+                  className={`text-left rounded-2xl border p-4 transition-all flex flex-col gap-2 active:scale-[0.99] ${
+                    isSelected
+                      ? "border-rose bg-rose-soft/65 ring-1 ring-rose/25 shadow-xs"
+                      : "border-line bg-white hover:border-rose/40 hover:bg-cream/35"
                   }`}
                 >
-                  {cat.name}
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="space-y-0.5">
+                      <p className="font-semibold text-espresso text-sm leading-snug">
+                        {service.name}
+                      </p>
+                      {service.description && (
+                        <p className="text-[11px] text-muted leading-relaxed line-clamp-2">
+                          {service.description}
+                        </p>
+                      )}
+                    </div>
+                    <span
+                      className={`w-5 h-5 shrink-0 rounded-full flex items-center justify-center border transition mt-0.5 ${
+                        isSelected
+                          ? "bg-rose border-rose text-white"
+                          : "border-sand bg-ivory text-transparent"
+                      }`}
+                    >
+                      <Check className="w-3 h-3" />
+                    </span>
+                  </div>
+
+                  <div className="pt-1 mt-auto flex items-center gap-1.5 text-[11px] text-muted">
+                    <Clock className="w-3.5 h-3.5 text-gold-dark" />
+                    <span>{formatDuration(service.durationMinutes)}</span>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Chips dos serviços já selecionados */}
+          {selectedServices.length > 0 && (
+            <div className="mt-auto pt-3 border-t border-line/70 flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-muted mr-1">Selecionados:</span>
+              {selectedServices.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => toggleService(s.id)}
+                  className="inline-flex items-center gap-1 rounded-full bg-cream border border-line px-2.5 py-1 text-[11px] font-medium text-espresso hover:border-rose/50 hover:text-rose-dark transition"
+                >
+                  {s.name}
+                  <span className="text-muted">×</span>
                 </button>
               ))}
             </div>
+          )}
+        </div>
 
-            {/* Lista de serviços */}
-            <div className="grid sm:grid-cols-2 gap-3.5">
-              {activeCategory.services.map((service) => {
-                const isSelected = selectedIds.includes(service.id);
-                const finalPrice = service.promoPriceCents ?? service.priceCents;
+        {/* COLUNA 2: AGENDA VISUAL & HORÁRIOS */}
+        <div className="lg:col-span-6 p-6 sm:p-8 flex flex-col gap-5 bg-ivory/45">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="w-7 h-7 rounded-full bg-espresso text-ivory text-xs font-bold flex items-center justify-center">
+                2
+              </span>
+              <div>
+                <h3 className="font-display text-2xl sm:text-[1.7rem] text-espresso leading-none">
+                  Data e horário
+                </h3>
+                <p className="text-[11px] text-muted mt-0.5">
+                  Toque em um dia aberto para ver os horários livres
+                </p>
+              </div>
+            </div>
+            <CalendarDays className="w-5 h-5 text-gold shrink-0" />
+          </div>
+
+          {/* Calendário do mês */}
+          <div className="rounded-2xl bg-white border border-line p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                disabled={!canGoPrevMonth}
+                onClick={() =>
+                  setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() - 1, 1))
+                }
+                aria-label="Mês anterior"
+                className="w-8 h-8 rounded-full border border-line flex items-center justify-center text-espresso hover:bg-cream disabled:opacity-30 transition"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <p className="font-display text-xl font-medium text-espresso">
+                {MONTHS_PT[viewMonth.getMonth()]} {viewMonth.getFullYear()}
+              </p>
+              <button
+                type="button"
+                onClick={() =>
+                  setViewMonth(new Date(viewMonth.getFullYear(), viewMonth.getMonth() + 1, 1))
+                }
+                aria-label="Próximo mês"
+                className="w-8 h-8 rounded-full border border-line flex items-center justify-center text-espresso hover:bg-cream transition"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-7 gap-1 text-center">
+              {WEEKDAYS_SHORT.map((wd) => (
+                <span
+                  key={wd}
+                  className="text-[10px] font-semibold uppercase tracking-wider text-muted py-1"
+                >
+                  {wd}
+                </span>
+              ))}
+
+              {calendarDays.map((cell) => {
+                const disabled = !cell.inMonth || cell.isPast || !cell.isOpenDay;
+                const isSelected = cell.iso === date && cell.inMonth;
                 return (
                   <button
-                    key={service.id}
+                    key={cell.iso}
                     type="button"
-                    onClick={() => toggleService(service.id)}
-                    className={`text-left rounded-2xl border p-4 transition flex flex-col gap-2 ${
-                      isSelected
-                        ? "border-rose bg-rose-soft/60 ring-1 ring-rose/30"
-                        : "border-line bg-white hover:border-rose/40"
+                    disabled={disabled}
+                    onClick={() => setDate(cell.iso)}
+                    className={`relative h-9 rounded-xl text-xs font-semibold transition flex flex-col items-center justify-center ${
+                      !cell.inMonth
+                        ? "opacity-0 pointer-events-none"
+                        : isSelected
+                        ? "bg-espresso text-ivory shadow-sm"
+                        : disabled
+                        ? "text-muted/40 cursor-not-allowed line-through decoration-line"
+                        : "text-espresso hover:bg-rose-soft/70 hover:text-rose-dark"
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="font-semibold text-espresso text-sm sm:text-base">
-                          {service.name}
-                        </p>
-                        {service.description && (
-                          <p className="text-xs text-muted mt-0.5 line-clamp-2">
-                            {service.description}
-                          </p>
-                        )}
-                      </div>
-                      <span
-                        className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center border transition ${
-                          isSelected
-                            ? "bg-rose border-rose text-white"
-                            : "border-line bg-ivory text-transparent"
-                        }`}
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between pt-1 mt-auto">
-                      <span className="inline-flex items-center gap-1 text-xs text-muted">
-                        <Clock className="w-3.5 h-3.5" />
-                        {formatDuration(service.durationMinutes)}
-                      </span>
-                      <div className="text-right">
-                        {service.promoPriceCents !== null && (
-                          <span className="text-[11px] line-through text-muted mr-1.5">
-                            {formatCurrency(service.priceCents)}
-                          </span>
-                        )}
-                        <span className="text-sm font-bold text-rose-dark">
-                          {formatCurrency(finalPrice)}
-                        </span>
-                      </div>
-                    </div>
+                    <span>{cell.day}</span>
+                    {!disabled && !isSelected && (
+                      <span className="w-1 h-1 rounded-full bg-gold mt-0.5" />
+                    )}
                   </button>
                 );
               })}
             </div>
-
-            {/* Rodapé de resumo */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-line">
-              <div className="text-sm">
-                <p className="text-muted">
-                  {selectedIds.length === 0
-                    ? "Selecione 1 ou mais serviços"
-                    : `${selectedIds.length} serviço(s) · ${formatDuration(totalMinutes)}`}
-                </p>
-                {selectedIds.length > 0 && (
-                  <p className="text-lg font-bold text-espresso">
-                    Total: {formatCurrency(totalPriceCents)}
-                  </p>
-                )}
-              </div>
-              <button
-                type="button"
-                disabled={selectedIds.length === 0}
-                onClick={() => setStep(2)}
-                className="rounded-full bg-rose text-white px-7 py-3 text-sm font-semibold hover:bg-rose-dark transition disabled:opacity-40"
-              >
-                Escolher data e horário
-              </button>
-            </div>
           </div>
-        )}
 
-        {step === 2 && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-              <div className="flex-1">
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted mb-1.5">
-                  Escolha a data
-                </label>
-                <div className="relative">
-                  <Calendar className="w-4 h-4 text-rose absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="date"
-                    value={date}
-                    min={todayISO}
-                    onChange={(e) => setDate(e.target.value)}
-                    className="w-full sm:w-64 rounded-xl border border-line bg-white pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose/30 focus:border-rose"
-                  />
-                </div>
-              </div>
-              <p className="text-xs text-muted">
-                Duração total: <strong className="text-espresso">{formatDuration(totalMinutes)}</strong>
-              </p>
-            </div>
-
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted mb-3">
-                Horários disponíveis
-              </p>
-              {slotsLoading ? (
-                <div className="py-10 flex items-center justify-center gap-2 text-sm text-muted">
-                  <Loader2 className="w-4 h-4 animate-spin text-rose" />
-                  Consultando agenda em tempo real...
-                </div>
-              ) : slotsMessage ? (
-                <div className="rounded-2xl bg-champagne/60 border border-line p-6 text-center text-sm text-espresso-soft">
-                  {slotsMessage}
-                </div>
-              ) : (
-                <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-2.5">
-                  {slots.map((slot) => (
-                    <button
-                      key={slot.startTime}
-                      type="button"
-                      disabled={!slot.available}
-                      onClick={() => setSelectedTime(slot.startTime)}
-                      className={`rounded-xl py-2.5 px-2 text-sm font-semibold border transition ${
-                        !slot.available
-                          ? "bg-champagne/40 text-muted/50 border-line/60 line-through cursor-not-allowed"
-                          : selectedTime === slot.startTime
-                          ? "bg-rose text-white border-rose shadow-sm"
-                          : "bg-white text-espresso border-line hover:border-rose"
-                      }`}
-                    >
-                      {slot.startTime}
-                    </button>
-                  ))}
-                </div>
+          {/* Horários livres do dia selecionado */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-semibold text-espresso">
+                Horários em {formatDateBR(date)}
+              </span>
+              {!slotsLoading && !slotsMessage && (
+                <span className="text-muted">
+                  {availableSlots.length} horário(s) livre(s)
+                </span>
               )}
             </div>
 
-            <div className="flex items-center justify-between pt-4 border-t border-line">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-espresso-soft hover:bg-champagne transition"
-              >
-                Voltar
-              </button>
-              <button
-                type="button"
-                disabled={!selectedTime}
-                onClick={() => setStep(3)}
-                className="rounded-full bg-rose text-white px-7 py-3 text-sm font-semibold hover:bg-rose-dark transition disabled:opacity-40"
-              >
-                Continuar
-              </button>
+            {slotsLoading ? (
+              <div className="rounded-2xl bg-white border border-line py-7 flex items-center justify-center gap-2 text-xs text-muted">
+                <Loader2 className="w-4 h-4 animate-spin text-rose" />
+                Consultando agenda...
+              </div>
+            ) : slotsMessage ? (
+              <div className="rounded-2xl bg-white border border-line p-5 text-center text-xs text-espresso-soft">
+                {slotsMessage}
+              </div>
+            ) : (
+              <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 max-h-44 overflow-y-auto pr-0.5">
+                {slots.map((slot) => (
+                  <button
+                    key={slot.startTime}
+                    type="button"
+                    disabled={!slot.available}
+                    onClick={() => setSelectedTime(slot.startTime)}
+                    className={`rounded-xl py-2 text-xs font-semibold border transition active:scale-95 ${
+                      !slot.available
+                        ? "bg-cream/50 text-muted/40 border-line/60 line-through cursor-not-allowed"
+                        : selectedTime === slot.startTime
+                        ? "bg-rose text-white border-rose shadow-sm"
+                        : "bg-white text-espresso border-line hover:border-rose hover:text-rose-dark"
+                    }`}
+                  >
+                    {slot.startTime}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* RODAPÉ INTEGRADO: 3. SEUS DADOS + CONFIRMAR */}
+      <div className="bg-cream/75 border-t border-line p-6 sm:p-8 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="w-7 h-7 rounded-full bg-espresso text-ivory text-xs font-bold flex items-center justify-center">
+              3
+            </span>
+            <div>
+              <h3 className="font-display text-2xl text-espresso leading-none">Seus dados</h3>
+              <p className="text-[11px] text-muted mt-0.5">
+                Os valores serão informados junto com a confirmação no seu WhatsApp
+              </p>
             </div>
           </div>
-        )}
 
-        {step === 3 && (
-          <form onSubmit={handleConfirm} className="space-y-5">
-            <div className="rounded-2xl bg-champagne/60 border border-line p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-sm">
-              <div>
-                <p className="font-semibold text-espresso">
-                  {formatDateBR(date)} às {selectedTime}
-                </p>
-                <p className="text-xs text-muted">
-                  {selectedServices.map((s) => s.name).join(" · ")}
-                </p>
-              </div>
-              <p className="text-base font-bold text-rose-dark">
-                {formatCurrency(totalPriceCents)}
-              </p>
+          {(selectedServices.length > 0 || selectedTime) && (
+            <div className="inline-flex flex-wrap items-center gap-2 rounded-full bg-white border border-line px-4 py-1.5 text-xs text-espresso">
+              <User className="w-3.5 h-3.5 text-gold-dark" />
+              <span>
+                {selectedServices.length > 0
+                  ? `${selectedServices.length} serviço(s)`
+                  : "Escolha serviços"}
+              </span>
+              <span className="text-line">•</span>
+              <span className="font-semibold text-rose-dark">
+                {selectedTime
+                  ? `${formatDateBR(date)} às ${selectedTime}`
+                  : "Escolha um horário"}
+              </span>
             </div>
+          )}
+        </div>
 
-            <div className="grid sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-espresso-soft mb-1">
-                  Seu nome completo *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={clientName}
-                  onChange={(e) => setClientName(e.target.value)}
-                  placeholder="Ex.: Ana Paula Santos"
-                  className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose/30 focus:border-rose"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-espresso-soft mb-1">
-                  Seu WhatsApp *
-                </label>
-                <input
-                  type="tel"
-                  required
-                  value={clientPhone}
-                  onChange={(e) => setClientPhone(e.target.value)}
-                  placeholder="(71) 99999-9999"
-                  className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose/30 focus:border-rose"
-                />
-              </div>
-            </div>
+        <div className="grid md:grid-cols-12 gap-3.5 items-end">
+          <div className="md:col-span-4">
+            <label className="block text-[11px] font-semibold text-espresso-soft mb-1">
+              Nome completo *
+            </label>
+            <input
+              type="text"
+              required
+              value={clientName}
+              onChange={(e) => setClientName(e.target.value)}
+              placeholder="Ex.: Ana Paula Santos"
+              className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose/30 focus:border-rose"
+            />
+          </div>
 
-            <div>
-              <p className="text-xs font-medium text-espresso-soft mb-2">
-                Como prefere pagar? (Pagamento manual)
-              </p>
-              <div className="grid sm:grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod("PIX_MANUAL")}
-                  className={`rounded-xl border p-3 text-left text-sm transition ${
-                    paymentMethod === "PIX_MANUAL"
-                      ? "border-rose bg-rose-soft/60 text-espresso font-semibold"
-                      : "border-line bg-white text-espresso-soft"
-                  }`}
-                >
-                  Pix manual (chave exibida ao concluir)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod("CASH")}
-                  className={`rounded-xl border p-3 text-left text-sm transition ${
-                    paymentMethod === "CASH"
-                      ? "border-rose bg-rose-soft/60 text-espresso font-semibold"
-                      : "border-line bg-white text-espresso-soft"
-                  }`}
-                >
-                  Pagamento presencial no estúdio
-                </button>
-              </div>
-            </div>
+          <div className="md:col-span-3">
+            <label className="block text-[11px] font-semibold text-espresso-soft mb-1">
+              Seu WhatsApp *
+            </label>
+            <input
+              type="tel"
+              required
+              value={clientPhone}
+              onChange={(e) => setClientPhone(e.target.value)}
+              placeholder="(71) 99999-9999"
+              className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose/30 focus:border-rose"
+            />
+          </div>
 
-            <div>
-              <label className="block text-xs font-medium text-espresso-soft mb-1">
-                Observações (opcional)
-              </label>
-              <textarea
-                rows={2}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Ex.: pele sensível, primeira vez no Método Espanhol..."
-                className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose/30 focus:border-rose resize-none"
-              />
-            </div>
+          <div className="md:col-span-3">
+            <label className="block text-[11px] font-semibold text-espresso-soft mb-1">
+              Observações (opcional)
+            </label>
+            <input
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Pele sensível, 1ª vez..."
+              className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-rose/30 focus:border-rose"
+            />
+          </div>
 
-            {error && <p className="text-xs text-red-600 font-medium">{error}</p>}
+          <div className="md:col-span-2">
+            <button
+              type="submit"
+              disabled={submitting}
+              className="btn-sheen w-full inline-flex items-center justify-center gap-2 rounded-full bg-espresso text-ivory px-5 py-3 text-sm font-semibold hover:bg-rose-dark active:scale-[0.98] transition disabled:opacity-60 shadow-sm"
+            >
+              {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
+              Confirmar
+            </button>
+          </div>
+        </div>
 
-            <div className="flex items-center justify-between pt-4 border-t border-line">
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-espresso-soft hover:bg-champagne transition"
-              >
-                Voltar
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex items-center gap-2 rounded-full bg-rose text-white px-7 py-3 text-sm font-semibold hover:bg-rose-dark transition disabled:opacity-60"
-              >
-                {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-                Confirmar reserva
-              </button>
-            </div>
-          </form>
-        )}
+        {error && <p className="text-xs text-red-600 font-medium">{error}</p>}
       </div>
-    </div>
+    </form>
   );
 }

@@ -541,8 +541,8 @@ export default async function HomePage() {
         id="agendamento"
         className="py-14 sm:py-16 px-5 sm:px-8 bg-champagne/65 border-y border-line"
       >
-        <Reveal className="max-w-5xl mx-auto space-y-7">
-          <div className="text-center max-w-xl mx-auto space-y-2">
+        <Reveal className="max-w-7xl mx-auto space-y-7">
+          <div className="text-center max-w-2xl mx-auto space-y-2">
             <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-gold-dark">
               Agenda online
             </p>
@@ -551,16 +551,15 @@ export default async function HomePage() {
               <span className="italic text-rose-dark font-light">poucos passos</span>
             </h2>
             <p className="text-sm text-espresso-soft leading-relaxed">
-              Escolha seus serviços, confira os horários disponíveis e conclua sua reserva aqui mesmo.
+              Escolha seus serviços, selecione uma data disponível e informe seus dados. Os
+              valores são enviados junto com a confirmação no seu WhatsApp.
             </p>
           </div>
 
           <BookingWidget
             categories={categories}
             whatsappPhone={settings.whatsappPhone}
-            pixKey={settings.pixKey}
-            pixHolderName={settings.pixHolderName}
-            pixInstructions={settings.pixInstructions}
+            openDays={hours.filter((h) => h.isOpen).map((h) => h.dayOfWeek)}
           />
         </Reveal>
       </section>
