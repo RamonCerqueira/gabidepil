@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, CalendarDays } from "lucide-react";
 import { BookingCategory, BookingWidget } from "./BookingWidget";
+import { LookupAppointmentModal } from "./LookupAppointmentModal";
 
 interface BookingDrawerProps {
   categories: BookingCategory[];
@@ -93,16 +94,17 @@ export function BookingDrawer({
           )}
         </div>
 
-        <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-start sm:items-center gap-4 shrink-0">
+        <div className="flex flex-col sm:flex-row lg:flex-col xl:flex-row items-stretch sm:items-center gap-3 shrink-0">
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="group inline-flex items-center gap-3 rounded-full bg-espresso text-white px-8 py-4 text-xs font-semibold uppercase tracking-[0.14em] hover:bg-rose active:scale-[0.98] transition-all duration-200 shadow-lg shadow-espresso/10"
+            className="group inline-flex items-center justify-center gap-3 rounded-full bg-espresso text-white px-8 py-4 text-xs font-semibold uppercase tracking-[0.14em] hover:bg-rose active:scale-[0.98] transition-all duration-200 shadow-lg shadow-espresso/10"
           >
             <CalendarDays className="w-4 h-4" />
             Abrir agenda online
             <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform duration-200" />
           </button>
+          <LookupAppointmentModal />
         </div>
       </div>
 
