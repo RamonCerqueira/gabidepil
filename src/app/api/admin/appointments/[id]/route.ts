@@ -39,6 +39,18 @@ export async function PATCH(
   const appointment = await withAdminRls(async (tx) => {
     const data = parsed.data;
     const moving = data.date !== undefined || data.startTime !== undefined;
+    const changingPayment =
+      data.paymentStatus !== undefined || data.paymentMethod !== undefined;
+    await lockSchedule(tx);
+    const current = await tx.appointment.findUniqueOrThrow({ where: { id } });
+    const inactive = ["NO_SHOW", "CANCELLED"].includes(current.status);
+    const restoring =
+      inactive &&
+      data.status &&
+      !["NO_SHOW", "CANCELLED"].includes(data.status);
+    if (inactive && changingPayment && !restoring) {
+      return "LOCKED_PAYMENT" as const;
+    }
     if (!moving && !data.status) {
       return tx.appointment.update({
         where: { id },
@@ -49,12 +61,6 @@ export async function PATCH(
         },
       });
     }
-    await lockSchedule(tx);
-    const current = await tx.appointment.findUniqueOrThrow({ where: { id } });
-    const restoring =
-      ["NO_SHOW", "CANCELLED"].includes(current.status) &&
-      data.status &&
-      !["NO_SHOW", "CANCELLED"].includes(data.status);
     let endTime: string | undefined;
     if (moving || restoring) {
       if (moving && !["PENDING", "CONFIRMED"].includes(current.status))
@@ -88,6 +94,11 @@ export async function PATCH(
       },
     });
   });
+  if (appointment === "LOCKED_PAYMENT")
+    return NextResponse.json(
+      { error: "Agendamento cancelado não permite alterar pagamento." },
+      { status: 409 },
+    );
   if (!appointment)
     return NextResponse.json(
       { error: "Horário indisponível. Confira a data e o status." },

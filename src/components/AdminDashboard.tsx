@@ -147,7 +147,7 @@ export function AdminDashboard({
   const [creating, setCreating] = useState(false);
   const [agendaDate, setAgendaDate] = useState("");
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("ACTIVE");
   const [appointments, setAppointments] = useState<AppointmentItem[]>([]);
   const [services, setServices] = useState<ServiceItem[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -447,16 +447,20 @@ export function AdminDashboard({
     }
   }
 
-  const filtered = appointments.filter(
-    (a) =>
-      (!statusFilter || a.status === statusFilter) &&
-      (a.client.name + " " + a.client.phone)
-        .toLowerCase()
-        .includes(search.toLowerCase().trim()),
-  );
-  const confirmedRevenue = appointments
-    .filter((a) => a.paymentStatus === "PAID" && a.status !== "CANCELLED")
-    .reduce((acc, a) => acc + a.totalPriceCents, 0);
+  const filtered = appointments.filter((a) => {
+    const matchesStatus =
+      statusFilter === "ACTIVE"
+        ? !["CANCELLED", "NO_SHOW"].includes(a.status)
+        : !statusFilter || a.status === statusFilter;
+    const matchesSearch = (a.client.name + " " + a.client.phone)
+      .toLowerCase()
+      .includes(search.toLowerCase().trim());
+    return matchesStatus && matchesSearch;
+  });
+  const cancelledCount = appointments.filter(
+    (a) => a.status === "CANCELLED" || a.status === "NO_SHOW",
+  ).length;
+  const activeCount = appointments.length - cancelledCount;
 
   return (
     <div className="studio-admin min-h-screen bg-ivory text-espresso">
@@ -535,51 +539,60 @@ export function AdminDashboard({
           </button>
         </section>
         {creating && (
-          <BookingWidget
-            categories={categories
-              .filter((c) => c.active)
-              .map((c) => ({
-                ...c,
-                services: services.filter(
-                  (s) => s.active && s.categoryId === c.id,
-                ),
-              }))}
-            studioName={settings.studioName}
-            whatsappPhone={settings.whatsappPhone}
-            address={settings.addressLine + " · " + settings.cityState}
-            onDone={() => {
-              setCreating(false);
-              setSearch("");
-              setStatusFilter("");
-              if (agendaDate) setAgendaDate("");
-              else loadAll();
-            }}
-          />
+          <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Novo agendamento">
+            <div
+              onClick={() => setCreating(false)}
+              className="absolute inset-0 bg-espresso-deep/50 backdrop-blur-[3px]"
+            />
+            <aside className="gd-drawer-host absolute top-0 right-0 h-full w-full max-w-[520px] bg-white shadow-2xl overflow-y-auto overscroll-contain">
+              <BookingWidget
+                categories={categories
+                  .filter((c) => c.active)
+                  .map((c) => ({
+                    ...c,
+                    services: services.filter(
+                      (s) => s.active && s.categoryId === c.id,
+                    ),
+                  }))}
+                studioName={settings.studioName}
+                whatsappPhone={settings.whatsappPhone}
+                address={settings.addressLine + " · " + settings.cityState}
+                onClose={() => setCreating(false)}
+                onDone={() => {
+                  setCreating(false);
+                  setSearch("");
+                  setStatusFilter("ACTIVE");
+                  if (agendaDate) setAgendaDate("");
+                  else loadAll();
+                }}
+              />
+            </aside>
+          </div>
         )}
         {tab === "agenda" && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
-            <div className="soft-card rounded-2xl p-4">
-              <p className="text-xs text-muted">Agendamentos</p>
-              <p className="font-display text-3xl text-espresso mt-1">
-                {appointments.length}
+            <div className="soft-card rounded-2xl p-4 border-l-4 border-l-espresso">
+              <p className="text-[11px] uppercase tracking-wider text-muted font-semibold">Ativos</p>
+              <p className="font-display text-3xl text-espresso mt-1 tabular-nums">
+                {activeCount}
               </p>
             </div>
-            <div className="soft-card rounded-2xl p-4">
-              <p className="text-xs text-muted">Pendentes</p>
-              <p className="font-display text-3xl text-rose-dark mt-1">
+            <div className="soft-card rounded-2xl p-4 border-l-4 border-l-amber-500">
+              <p className="text-[11px] uppercase tracking-wider text-muted font-semibold">Pendentes</p>
+              <p className="font-display text-3xl text-amber-700 mt-1 tabular-nums">
                 {appointments.filter((a) => a.status === "PENDING").length}
               </p>
             </div>
-            <div className="soft-card rounded-2xl p-4">
-              <p className="text-xs text-muted">Serviços ativos</p>
-              <p className="font-display text-3xl text-espresso mt-1">
-                {services.filter((s) => s.active).length}
+            <div className="soft-card rounded-2xl p-4 border-l-4 border-l-emerald-600">
+              <p className="text-[11px] uppercase tracking-wider text-muted font-semibold">Confirmados</p>
+              <p className="font-display text-3xl text-emerald-700 mt-1 tabular-nums">
+                {appointments.filter((a) => a.status === "CONFIRMED").length}
               </p>
             </div>
-            <div className="soft-card rounded-2xl p-4">
-              <p className="text-xs text-muted">Total pago no período</p>
-              <p className="font-display text-2xl sm:text-3xl text-gold-dark mt-1">
-                {formatCurrency(confirmedRevenue)}
+            <div className="soft-card rounded-2xl p-4 border-l-4 border-l-red-300">
+              <p className="text-[11px] uppercase tracking-wider text-muted font-semibold">Cancelados</p>
+              <p className="font-display text-3xl text-red-700/80 mt-1 tabular-nums">
+                {cancelledCount}
               </p>
             </div>
           </div>
@@ -690,6 +703,7 @@ export function AdminDashboard({
                       value={statusFilter}
                       onChange={(e) => setStatusFilter(e.target.value)}
                     >
+                      <option value="ACTIVE">Ativos (sem cancelados)</option>
                       <option value="">Todos os status</option>
                       {Object.entries(STATUS_LABELS_PT).map(([k, v]) => (
                         <option value={k} key={k}>
@@ -708,7 +722,7 @@ export function AdminDashboard({
                       onClick={() => {
                         setAgendaDate("");
                         setSearch("");
-                        setStatusFilter("");
+                        setStatusFilter("ACTIVE");
                       }}
                     >
                       Limpar filtros
@@ -726,136 +740,228 @@ export function AdminDashboard({
                           appt.date,
                         )} às ${appt.startTime}.`,
                       );
+                      const isCancelled = appt.status === "CANCELLED";
+                      const isNoShow = appt.status === "NO_SHOW";
+                      const isInactive = isCancelled || isNoShow;
+                      const cardStyle =
+                        appt.status === "PENDING"
+                          ? "bg-white border-l-4 border-l-amber-500"
+                          : appt.status === "CONFIRMED"
+                          ? "bg-white border-l-4 border-l-emerald-600"
+                          : appt.status === "COMPLETED"
+                          ? "bg-white border-l-4 border-l-espresso"
+                          : "bg-cream/65 border-l-4 border-l-red-300 opacity-75";
+                      const badgeStyle =
+                        appt.status === "PENDING"
+                          ? "bg-amber-50 text-amber-800 border border-amber-200"
+                          : appt.status === "CONFIRMED"
+                          ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                          : appt.status === "COMPLETED"
+                          ? "bg-espresso text-white"
+                          : "bg-red-50 text-red-700 border border-red-200";
                       return (
                         <div
                           key={appt.id}
-                          className="soft-card rounded-2xl p-4 space-y-3"
+                          className={`soft-card rounded-2xl p-4 sm:p-5 space-y-3 transition-all ${cardStyle}`}
                         >
-                          <div className="flex flex-wrap items-start justify-between gap-2">
-                            <div>
-                              <p className="font-semibold text-espresso">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="space-y-0.5">
+                              <p
+                                className={`font-semibold text-base ${
+                                  isInactive ? "text-muted line-through" : "text-espresso"
+                                }`}
+                              >
                                 {appt.client.name}
                               </p>
-                              <p className="text-xs text-muted">
+                              <p
+                                className={`text-xs font-medium tabular-nums ${
+                                  isInactive ? "text-muted line-through" : "text-espresso-soft"
+                                }`}
+                              >
                                 {formatDateBR(appt.date)} · {appt.startTime}–
-                                {appt.endTime} (
-                                {formatDuration(appt.totalMinutes)})
+                                {appt.endTime} ({formatDuration(appt.totalMinutes)})
                               </p>
-                              <p className="text-xs text-espresso-soft mt-1">
-                                {appt.services
-                                  .map((s) => s.serviceName)
-                                  .join(", ")}
+                              <p
+                                className={`text-xs mt-1 ${
+                                  isInactive ? "text-muted/80 line-through" : "text-espresso-soft"
+                                }`}
+                              >
+                                {appt.services.map((s) => s.serviceName).join(", ")}
                               </p>
                             </div>
-                            <div className="text-right">
-                              <p className="font-bold text-rose-dark text-sm">
-                                {formatCurrency(appt.totalPriceCents)}
-                              </p>
-                              <span className="inline-block mt-1 rounded-full bg-champagne px-2.5 py-0.5 text-[11px] font-semibold">
+                            <div className="text-right space-y-1.5">
+                              <span
+                                className={`inline-block rounded-full px-3 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${badgeStyle}`}
+                              >
                                 {STATUS_LABELS_PT[appt.status] || appt.status}
                               </span>
+                              <p
+                                className={`font-bold text-sm tabular-nums ${
+                                  isInactive ? "text-muted line-through" : "text-rose-dark"
+                                }`}
+                              >
+                                {appt.totalPriceCents > 0
+                                  ? formatCurrency(appt.totalPriceCents)
+                                  : "Valor a definir"}
+                              </p>
                             </div>
                           </div>
 
-                          <details>
-                            <summary className="text-sm cursor-pointer font-semibold text-rose-dark">
-                              Anotações internas
-                            </summary>
-                            <form
-                              onSubmit={(e) => {
-                                e.preventDefault();
-                                updateAppointment(appt.id, {
-                                  adminNotes: String(
-                                    new FormData(e.currentTarget).get(
-                                      "notes",
-                                    ) ?? "",
-                                  ),
-                                });
-                              }}
-                            >
-                              <textarea
-                                aria-label="Anotações internas"
-                                name="notes"
-                                className="studio-field"
-                                maxLength={500}
-                                defaultValue={appt.adminNotes ?? ""}
-                              />
-                              <button className="text-sm font-semibold text-rose-dark">
-                                Salvar anotações
-                              </button>
-                            </form>
-                          </details>
                           {appt.notes && (
-                            <p className="text-sm">
-                              Observações · {appt.notes}
+                            <p className="text-xs rounded-xl bg-ivory border border-line/70 px-3 py-2 text-espresso-soft">
+                              <strong>Observações da cliente:</strong> {appt.notes}
                             </p>
                           )}
+
+                          {!isInactive && (
+                            <details>
+                              <summary className="text-xs cursor-pointer font-semibold text-muted hover:text-espresso transition">
+                                Anotações internas
+                              </summary>
+                              <form
+                                className="mt-2 space-y-2"
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  updateAppointment(appt.id, {
+                                    adminNotes: String(
+                                      new FormData(e.currentTarget).get("notes") ?? "",
+                                    ),
+                                  });
+                                }}
+                              >
+                                <textarea
+                                  aria-label="Anotações internas"
+                                  name="notes"
+                                  className="studio-field"
+                                  maxLength={500}
+                                  defaultValue={appt.adminNotes ?? ""}
+                                />
+                                <button className="text-xs font-semibold text-rose-dark underline">
+                                  Salvar anotações
+                                </button>
+                              </form>
+                            </details>
+                          )}
+
                           {["CONFIRMED", "PENDING"].includes(appt.status) && (
                             <Reschedule
                               key={appt.id + appt.date + appt.startTime}
                               visit={appt}
-                              onSave={(data) =>
-                                updateAppointment(appt.id, data)
-                              }
+                              onSave={(data) => updateAppointment(appt.id, data)}
                             />
                           )}
-                          <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-line/70">
-                            <select
-                              aria-label="Status do atendimento"
-                              value={appt.status}
-                              onChange={(e) =>
-                                updateAppointment(appt.id, {
-                                  status: e.target.value,
-                                })
-                              }
-                              className="rounded-lg border border-line bg-ivory px-2.5 py-1.5 text-xs font-medium"
-                            >
-                              {Object.entries(STATUS_LABELS_PT).map(
-                                ([k, v]) => (
-                                  <option key={k} value={k}>
-                                    {v}
-                                  </option>
-                                ),
-                              )}
-                            </select>
 
-                            <select
-                              aria-label="Pagamento"
-                              value={appt.paymentStatus}
-                              onChange={(e) =>
-                                updateAppointment(appt.id, {
-                                  paymentStatus: e.target.value,
-                                })
-                              }
-                              className="rounded-lg border border-line bg-ivory px-2.5 py-1.5 text-xs font-medium"
-                            >
-                              {Object.entries(PAYMENT_STATUS_LABELS_PT).map(
-                                ([k, v]) => (
-                                  <option key={k} value={k}>
-                                    Pagamento: {v}
-                                  </option>
-                                ),
-                              )}
-                            </select>
+                          <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-line/70">
+                            {isInactive ? (
+                              <>
+                                <span className="text-xs font-medium text-red-700/80">
+                                  Horário liberado na agenda.
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (
+                                      window.confirm(
+                                        `Reativar o horário de ${appt.client.name} em ${formatDateBR(appt.date)} às ${appt.startTime}? O sistema verificará se a vaga continua livre.`,
+                                      )
+                                    ) {
+                                      updateAppointment(appt.id, { status: "PENDING" });
+                                    }
+                                  }}
+                                  className="rounded-full border border-line bg-white px-3.5 py-1.5 text-xs font-semibold text-espresso hover:border-espresso transition"
+                                >
+                                  Reativar horário
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                {appt.status === "PENDING" && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateAppointment(appt.id, { status: "CONFIRMED" })
+                                    }
+                                    className="rounded-full bg-emerald-700 text-white px-3.5 py-1.5 text-xs font-semibold hover:bg-emerald-800 transition"
+                                  >
+                                    Confirmar
+                                  </button>
+                                )}
+                                {appt.status === "CONFIRMED" && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateAppointment(appt.id, { status: "COMPLETED" })
+                                      }
+                                      className="rounded-full bg-espresso text-white px-3.5 py-1.5 text-xs font-semibold hover:bg-espresso/85 transition"
+                                    >
+                                      Concluir
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        updateAppointment(appt.id, { status: "NO_SHOW" })
+                                      }
+                                      className="rounded-full border border-line bg-white px-3 py-1.5 text-xs font-medium text-muted hover:text-espresso hover:border-espresso transition"
+                                    >
+                                      Faltou
+                                    </button>
+                                  </>
+                                )}
+                                {["PENDING", "CONFIRMED"].includes(appt.status) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (
+                                        window.confirm(
+                                          `Cancelar o atendimento de ${appt.client.name} em ${formatDateBR(appt.date)} às ${appt.startTime}? A vaga voltará a ficar disponível.`,
+                                        )
+                                      ) {
+                                        updateAppointment(appt.id, { status: "CANCELLED" });
+                                      }
+                                    }}
+                                    className="rounded-full border border-red-200 bg-red-50/70 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100 transition"
+                                  >
+                                    Cancelar
+                                  </button>
+                                )}
 
-                            <select
-                              aria-label="Forma de pagamento"
-                              className="rounded-lg border border-line p-2 text-xs"
-                              value={appt.paymentMethod}
-                              onChange={(e) =>
-                                updateAppointment(appt.id, {
-                                  paymentMethod: e.target.value,
-                                })
-                              }
-                            >
-                              {Object.entries(PAYMENT_METHOD_LABELS_PT).map(
-                                ([k, v]) => (
-                                  <option key={k} value={k}>
-                                    {v}
-                                  </option>
-                                ),
-                              )}
-                            </select>
+                                <select
+                                  aria-label="Pagamento"
+                                  value={appt.paymentStatus}
+                                  onChange={(e) =>
+                                    updateAppointment(appt.id, {
+                                      paymentStatus: e.target.value,
+                                    })
+                                  }
+                                  className="rounded-lg border border-line bg-ivory px-2.5 py-1.5 text-xs font-medium"
+                                >
+                                  {Object.entries(PAYMENT_STATUS_LABELS_PT).map(([k, v]) => (
+                                    <option key={k} value={k}>
+                                      Pagamento: {v}
+                                    </option>
+                                  ))}
+                                </select>
+
+                                <select
+                                  aria-label="Forma de pagamento"
+                                  className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs"
+                                  value={appt.paymentMethod}
+                                  onChange={(e) =>
+                                    updateAppointment(appt.id, {
+                                      paymentMethod: e.target.value,
+                                    })
+                                  }
+                                >
+                                  {Object.entries(PAYMENT_METHOD_LABELS_PT).map(([k, v]) => (
+                                    <option key={k} value={k}>
+                                      {v}
+                                    </option>
+                                  ))}
+                                </select>
+                              </>
+                            )}
+
                             <a
                               href={waUrl}
                               target="_blank"
